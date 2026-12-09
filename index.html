@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#06080c" />
+  <title>Hollow Light — Silhouette Noir Runner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Portrait-mode prompt on mobile -->
+  <div id="rotate-overlay" class="rotate-overlay hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon">↻</div>
+      <h2>ROTATE FOR LANDSCAPE</h2>
+      <p><strong>Hollow Light</strong> plays best in widescreen landscape with dual-thumb Jump &amp; Net controls.</p>
+      <div class="cta-row">
+        <button id="btn-force-landscape" class="ui-btn primary">FULLSCREEN LANDSCAPE</button>
+        <button id="btn-dismiss-rotate" class="ui-btn ghost">PLAY ANYWAY</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div id="arcade-frame">
+      <div id="stage-wrap">
+        <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+        <!-- Minimal Top-Right Controls during play -->
+        <div id="hud-quick-actions" class="hud-quick-actions hidden">
+          <button id="btn-hud-mute" class="icon-btn" title="Mute / Unmute (M)" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-hud-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
+        </div>
+
+        <!-- Title Overlay -->
+        <div id="title-overlay" class="overlay active">
+          <div class="title-card">
+            <div class="eyebrow">SILHOUETTE NOIR RUNNER · CATCH THE LIGHT OR RUN BLIND</div>
+            <h1 class="game-title">HOLLOW LIGHT</h1>
+            <div class="game-subtitle">THROUGH THE BLACKWOOD</div>
+            <p class="story-blurb">
+              The forest road vanishes into pitch darkness as your lantern fades. Leap chasms, sweep your net to catch
+              drifting fireflies, and decide when to chase the light—or burn it to beat the clock.
+            </p>
+
+            <div class="stage-select-row" id="stage-select-row">
+              <button class="stage-chip active" data-stage="0">
+                <span class="chip-name">I. Whispering Pines</span>
+                <span class="chip-meta" data-meta="0">Par 36s</span>
+              </button>
+              <button class="stage-chip" data-stage="1">
+                <span class="chip-name">II. Hollow Ravine</span>
+                <span class="chip-meta" data-meta="1">Par 40s</span>
+              </button>
+              <button class="stage-chip" data-stage="2">
+                <span class="chip-name">III. Briar Hollow</span>
+                <span class="chip-meta" data-meta="2">Par 43s</span>
+              </button>
+              <button class="stage-chip" data-stage="3">
+                <span class="chip-name">IV. Blackwood Viaduct</span>
+                <span class="chip-meta" data-meta="3">Par 45s</span>
+              </button>
+              <button class="stage-chip" data-stage="4">
+                <span class="chip-name">V. The Last Lantern</span>
+                <span class="chip-meta" data-meta="4">Par 49s</span>
+              </button>
+            </div>
+
+            <div class="cta-row">
+              <button id="btn-start" class="ui-btn primary">ENTER THE WOODS</button>
+              <button id="btn-mute-title" class="ui-btn secondary">SOUND: ON</button>
+              <button id="btn-fullscreen-title" class="ui-btn ghost">FULLSCREEN</button>
+            </div>
+
+            <div class="controls-legend">
+              <span><kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> Jump <em>(hold for higher arc)</em></span>
+              <span><kbd>F</kbd> / <kbd>J</kbd> / <kbd>Click</kbd> Swing Net</span>
+              <span><kbd>Shift</kbd> / <kbd>K</kbd> Flash-Dash <em>(burns light)</em></span>
+              <span><kbd>E</kbd> / <kbd>L</kbd> Lantern Flare <em>(scouts ahead)</em></span>
+            </div>
+
+            <div class="firefly-guide">
+              <span class="guide-pill amber"><i class="dot"></i> Amber: +Light</span>
+              <span class="guide-pill azure"><i class="dot"></i> Azure: Skittish ++Light</span>
+              <span class="guide-pill crimson"><i class="dot"></i> Crimson Moth: Avoid!</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage Intro Banner -->
+        <div id="stage-banner" class="banner hidden">
+          <div class="banner-tag" id="banner-round">CHAPTER I OF V</div>
+          <div class="banner-title" id="banner-name">WHISPERING PINES</div>
+          <div class="banner-sub" id="banner-sub">Hold Jump for high arcs · Swing Net to capture drifting fireflies</div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="overlay hidden">
+          <div class="modal-card">
+            <div class="eyebrow">STILLNESS IN THE PINES</div>
+            <h2>PAUSED</h2>
+            <p class="modal-sub">Your fireflies murmur softly inside the glass while the night waits.</p>
+            <div class="cta-row">
+              <button id="btn-resume" class="ui-btn primary">RESUME</button>
+              <button id="btn-restart-pause" class="ui-btn secondary">RESTART</button>
+              <button id="btn-menu-pause" class="ui-btn ghost">CHAPTERS</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Clear Overlay -->
+        <div id="clear-overlay" class="overlay hidden">
+          <div class="modal-card">
+            <div class="eyebrow success">BEACON REACHED</div>
+            <h2 id="clear-title">WHISPERING PINES CLEARED</h2>
+            <p class="modal-sub" id="clear-flavor">The warm streetlamp cuts through the mist behind you.</p>
+
+            <div class="medals-row" id="clear-medals">
+              <div class="medal-badge" id="medal-clear">
+                <span class="medal-icon">✦</span>
+                <span>BEACON</span>
+              </div>
+              <div class="medal-badge" id="medal-par">
+                <span class="medal-icon">⏱</span>
+                <span id="medal-par-label">SWIFT (&lt;36s)</span>
+              </div>
+              <div class="medal-badge" id="medal-dark">
+                <span class="medal-icon">☾</span>
+                <span>SHADOW WALKER</span>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="stat-box"><span>TIME</span><strong id="clear-time">0.0s</strong></div>
+              <div class="stat-box"><span>FIREFLIES</span><strong id="clear-flies">0</strong></div>
+              <div class="stat-box"><span>LIGHT LEFT</span><strong id="clear-light">0%</strong></div>
+            </div>
+
+            <div class="cta-row">
+              <button id="btn-next-round" class="ui-btn primary">NEXT CHAPTER →</button>
+              <button id="btn-replay-clear" class="ui-btn secondary">REPLAY FOR TIME</button>
+              <button id="btn-menu-clear" class="ui-btn ghost">CHAPTERS</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameover-overlay" class="overlay hidden">
+          <div class="modal-card">
+            <div class="eyebrow danger" id="gameover-reason">SWALLOWED BY THE CHASM</div>
+            <h2>EXTINGUISHED</h2>
+            <p class="modal-sub" id="gameover-tip">Watch where rain splashes vanish on the road—and listen for hollow wind ahead of deep pits.</p>
+            <div class="stats-grid">
+              <div class="stat-box"><span>DISTANCE</span><strong id="go-progress">0%</strong></div>
+              <div class="stat-box"><span>FIREFLIES</span><strong id="go-flies">0</strong></div>
+              <div class="stat-box"><span>TIME</span><strong id="go-time">0.0s</strong></div>
+            </div>
+            <div class="cta-row">
+              <button id="btn-retry" class="ui-btn primary">TRY AGAIN (SPACE)</button>
+              <button id="btn-menu-go" class="ui-btn ghost">CHAPTERS</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile / Touch Dual Controls -->
+        <div id="touch-controls" class="touch-controls hidden">
+          <div class="touch-cluster left">
+            <button id="touch-jump" class="touch-pad jump-pad" aria-label="Jump (Hold for higher)">
+              <span class="pad-label">JUMP</span>
+              <span class="pad-hint">HOLD</span>
+            </button>
+          </div>
+          <div class="touch-cluster right">
+            <div class="touch-ability-row">
+              <button id="touch-flare" class="touch-mini" aria-label="Lantern Flare">FLARE</button>
+              <button id="touch-dash" class="touch-mini" aria-label="Flash Dash">DASH</button>
+            </div>
+            <button id="touch-net" class="touch-pad net-pad" aria-label="Swing Net">
+              <span class="pad-label">NET</span>
+              <span class="pad-hint">SWING</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/forest.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
