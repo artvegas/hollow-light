@@ -240,26 +240,27 @@
         const x = (i / 42) * this.stripW + (rng() - 0.5) * 38;
         const isGnarled = rng() > 0.62;
         if (isGnarled) {
-          const h = 290 + rng() * 185;
+          const h = 360 + rng() * 195;
           const tw = 16 + rng() * 14;
-          this._drawGnarledTree(ctx, x, this.groundY + 10, tw, h, rng, true);
-          if (x < 160) this._drawGnarledTree(ctx, x + this.stripW, this.groundY + 10, tw, h, rng, true);
-          if (x > this.stripW - 160) this._drawGnarledTree(ctx, x - this.stripW, this.groundY + 10, tw, h, rng, true);
+          this._drawGnarledTree(ctx, x, this.H + 20, tw, h, rng, true);
+          if (x < 160) this._drawGnarledTree(ctx, x + this.stripW, this.H + 20, tw, h, rng, true);
+          if (x > this.stripW - 160) this._drawGnarledTree(ctx, x - this.stripW, this.H + 20, tw, h, rng, true);
         } else {
-          const h = 250 + rng() * 210;
+          const h = 320 + rng() * 220;
           const sp = 42 + rng() * 38;
-          this._drawPine(ctx, x, this.groundY + 10, h, sp, rng);
-          if (x < 110) this._drawPine(ctx, x + this.stripW, this.groundY + 10, h, sp, rng);
-          if (x > this.stripW - 110) this._drawPine(ctx, x - this.stripW, this.groundY + 10, h, sp, rng);
+          this._drawPine(ctx, x, this.H + 20, h, sp, rng);
+          if (x < 110) this._drawPine(ctx, x + this.stripW, this.H + 20, h, sp, rng);
+          if (x > this.stripW - 110) this._drawPine(ctx, x - this.stripW, this.H + 20, h, sp, rng);
         }
       }
 
-      // Soft lower fog band baked slightly into mid layer for depth
-      const fog = ctx.createLinearGradient(0, this.groundY - 190, 0, this.groundY + 10);
-      fog.addColorStop(0, 'rgba(18, 28, 38, 0)');
-      fog.addColorStop(1, 'rgba(20, 30, 42, 0.34)');
+      // Soft lower fog band extending cleanly below road level (no hard cutoff at groundY)
+      const fog = ctx.createLinearGradient(0, this.groundY - 190, 0, this.H);
+      fog.addColorStop(0, 'rgba(24, 38, 52, 0)');
+      fog.addColorStop(0.65, 'rgba(36, 54, 72, 0.34)');
+      fog.addColorStop(1, 'rgba(18, 28, 40, 0.48)');
       ctx.fillStyle = fog;
-      ctx.fillRect(0, this.groundY - 190, this.stripW, 200);
+      ctx.fillRect(0, this.groundY - 190, this.stripW, this.H - (this.groundY - 190));
 
       return c;
     }
@@ -279,10 +280,10 @@
       for (let i = 0; i < count; i++) {
         const x = (i / count) * this.stripW + (rng() - 0.5) * 75;
         const tw = 26 + rng() * 30;
-        const h = 470 + rng() * 220;
-        this._drawGnarledTree(ctx, x, this.groundY + 25, tw, h, rng, true);
-        if (x < 220) this._drawGnarledTree(ctx, x + this.stripW, this.groundY + 25, tw, h, rng, true);
-        if (x > this.stripW - 220) this._drawGnarledTree(ctx, x - this.stripW, this.groundY + 25, tw, h, rng, true);
+        const h = 560 + rng() * 220;
+        this._drawGnarledTree(ctx, x, this.H + 25, tw, h, rng, true);
+        if (x < 220) this._drawGnarledTree(ctx, x + this.stripW, this.H + 25, tw, h, rng, true);
+        if (x > this.stripW - 220) this._drawGnarledTree(ctx, x - this.stripW, this.H + 25, tw, h, rng, true);
       }
 
       // Dense overhanging gothic canopy silhouette along top of frame
@@ -473,12 +474,13 @@
       // Parallax forest layers
       this._drawTiled(ctx, this.layers.far, cameraX * 0.12);
 
-      // Subtle mid-distance volumetric fog veil
-      const midFog = ctx.createLinearGradient(0, this.groundY - 220, 0, this.groundY);
+      // Subtle mid-distance volumetric fog veil (extends past groundY so ravines stay misty)
+      const midFog = ctx.createLinearGradient(0, this.groundY - 220, 0, this.H);
       midFog.addColorStop(0, 'rgba(28, 42, 56, 0)');
-      midFog.addColorStop(1, `rgba(38, 55, 72, ${0.26 * level.fogDensity})`);
+      midFog.addColorStop(0.62, `rgba(42, 62, 82, ${0.28 * level.fogDensity})`);
+      midFog.addColorStop(1, `rgba(22, 34, 48, ${0.38 * level.fogDensity})`);
       ctx.fillStyle = midFog;
-      ctx.fillRect(0, this.groundY - 220, this.W, 220);
+      ctx.fillRect(0, this.groundY - 220, this.W, this.H - (this.groundY - 220));
 
       this._drawTiled(ctx, this.layers.mid, cameraX * 0.28);
 
@@ -523,48 +525,68 @@
       }
       segments.push({ start: cur, end: level.length + 1400 });
 
-      // 2. Chasm mist wisps rising from deep pits (moody & subtle diegetic clue)
+      // 2. Deep misty ravine chasms (pale moonlit fog inside pit contrasts starkly with pitch-black cliffs!)
       for (let i = 0; i < level.pits.length; i++) {
         const p = level.pits[i];
         if (p.x + p.w < viewLeft || p.x > viewRight) continue;
         const sx = p.x - cameraX;
 
-        // Abyss gradient
-        const abyss = ctx.createLinearGradient(0, this.groundY - 10, 0, this.H);
-        abyss.addColorStop(0, 'rgba(4, 7, 12, 0.25)');
-        abyss.addColorStop(0.45, 'rgba(2, 3, 6, 0.92)');
-        abyss.addColorStop(1, '#010204');
-        ctx.fillStyle = abyss;
-        ctx.fillRect(sx, this.groundY - 6, p.w, this.H - this.groundY + 12);
+        // Soft luminous indigo-slate ravine fog rising from below so the gap reads immediately as open void
+        const chasmFog = ctx.createLinearGradient(0, this.groundY - 6, 0, this.H);
+        chasmFog.addColorStop(0, 'rgba(66, 94, 124, 0.36)');
+        chasmFog.addColorStop(0.28, 'rgba(46, 68, 92, 0.56)');
+        chasmFog.addColorStop(0.72, 'rgba(20, 32, 46, 0.84)');
+        chasmFog.addColorStop(1, 'rgba(6, 10, 16, 0.96)');
+        ctx.fillStyle = chasmFog;
+        ctx.fillRect(sx, this.groundY - 4, p.w, this.H - this.groundY + 8);
 
-        // Rising faint misty updrafts from the pit
-        for (let w = 0; w < 3; w++) {
-          const frac = (time * 0.45 + w * 0.33 + i * 0.19) % 1;
-          const wx = sx + p.w * (0.22 + w * 0.28) + Math.sin(time * 2 + w) * 10;
-          const wy = this.groundY + 40 - frac * 78;
-          const alpha = Math.sin(frac * Math.PI) * 0.14;
-          const mg = ctx.createRadialGradient(wx, wy, 4, wx, wy, 36);
-          mg.addColorStop(0, `rgba(145, 175, 204, ${alpha})`);
+        // Subtle vertical depth rays inside the ravine
+        const innerGlow = ctx.createLinearGradient(sx, 0, sx + p.w, 0);
+        innerGlow.addColorStop(0, 'rgba(2, 4, 8, 0.65)');
+        innerGlow.addColorStop(0.18, 'rgba(95, 130, 166, 0.14)');
+        innerGlow.addColorStop(0.5, 'rgba(115, 152, 188, 0.22)');
+        innerGlow.addColorStop(0.82, 'rgba(95, 130, 166, 0.14)');
+        innerGlow.addColorStop(1, 'rgba(2, 4, 8, 0.65)');
+        ctx.fillStyle = innerGlow;
+        ctx.fillRect(sx, this.groundY, p.w, this.H - this.groundY);
+
+        // Rising misty updrafts curling out of the pit
+        for (let w = 0; w < 4; w++) {
+          const frac = (time * 0.42 + w * 0.25 + i * 0.19) % 1;
+          const wx = sx + p.w * (0.16 + w * 0.22) + Math.sin(time * 2.2 + w * 1.4) * 12;
+          const wy = this.H - 12 - frac * (this.H - this.groundY + 55);
+          const alpha = Math.sin(frac * Math.PI) * 0.26;
+          const mg = ctx.createRadialGradient(wx, wy, 4, wx, wy, 42);
+          mg.addColorStop(0, `rgba(175, 208, 238, ${alpha})`);
           mg.addColorStop(1, 'rgba(145, 175, 204, 0)');
           ctx.fillStyle = mg;
           ctx.beginPath();
-          ctx.arc(wx, wy, 36, 0, Math.PI * 2);
+          ctx.arc(wx, wy, 42, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 3. Draw solid ground segments with jagged cliff lips, roots & grass tufts
-      ctx.fillStyle = '#030508';
+      // 3. Draw solid ground segments with sheer jagged cliff faces, roots & grass tufts
       for (let i = 0; i < segments.length; i++) {
         const seg = segments[i];
         if (seg.end < viewLeft || seg.start > viewRight) continue;
         const x1 = Math.max(seg.start, viewLeft) - cameraX;
         const x2 = Math.min(seg.end, viewRight) - cameraX;
+        const hasLeftCliff = seg.start > -300 && seg.start >= viewLeft - 20;
+        const hasRightCliff = seg.end < level.length + 1000 && seg.end <= viewRight + 20;
 
-        // Main silhouette ground mass
+        // Main silhouette ground mass with craggy cliff walls
+        ctx.fillStyle = '#020407';
         ctx.beginPath();
-        ctx.moveTo(x1, this.H + 4);
-        ctx.lineTo(x1, this.groundY);
+        if (hasLeftCliff) {
+          ctx.moveTo(x1 - 10, this.H + 4);
+          ctx.lineTo(x1 - 6, this.groundY + 92);
+          ctx.lineTo(x1 - 2, this.groundY + 42);
+          ctx.lineTo(x1, this.groundY);
+        } else {
+          ctx.moveTo(x1, this.H + 4);
+          ctx.lineTo(x1, this.groundY);
+        }
         // Subtle uneven forest floor contour
         const step = 36;
         for (let x = x1; x <= x2; x += step) {
@@ -573,39 +595,91 @@
           ctx.lineTo(x, this.groundY + bump);
         }
         ctx.lineTo(x2, this.groundY);
-        ctx.lineTo(x2, this.H + 4);
+        if (hasRightCliff) {
+          ctx.lineTo(x2 + 2, this.groundY + 44);
+          ctx.lineTo(x2 + 7, this.groundY + 95);
+          ctx.lineTo(x2 + 12, this.H + 4);
+        } else {
+          ctx.lineTo(x2, this.H + 4);
+        }
         ctx.closePath();
         ctx.fill();
 
-        // Faint wet road rim highlight catching ambient moonlight / player glow
-        ctx.strokeStyle = 'rgba(130, 162, 194, 0.18)';
-        ctx.lineWidth = 1.5;
+        // Crisp moonlit wet road rim + 90-degree cliff drop-off edge highlight!
+        ctx.strokeStyle = 'rgba(165, 202, 236, 0.36)';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(x1, this.groundY + 1);
+        if (hasLeftCliff) {
+          ctx.moveTo(x1 - 7, this.H);
+          ctx.lineTo(x1 - 2, this.groundY + 42);
+          ctx.lineTo(x1, this.groundY + 1);
+        } else {
+          ctx.moveTo(x1, this.groundY + 1);
+        }
         ctx.lineTo(x2, this.groundY + 1);
+        if (hasRightCliff) {
+          ctx.lineTo(x2 + 2, this.groundY + 44);
+          ctx.lineTo(x2 + 8, this.H);
+        }
         ctx.stroke();
 
-        // Exposed gnarled roots dangling off pit cliff edges
-        const drawCliffRoots = (edgeWorldX, dir) => {
+        // Wet ground lantern reflection strictly clipped to THIS solid segment (never bleeds over pits!)
+        if (playerLightScreenPos && playerLightScreenPos.lightPct > 0.05) {
+          const rLeft = Math.max(x1, playerLightScreenPos.x - 180);
+          const rRight = Math.min(x2, playerLightScreenPos.x + 180);
+          if (rRight > rLeft) {
+            const refl = ctx.createRadialGradient(
+              playerLightScreenPos.x,
+              this.groundY + 6,
+              4,
+              playerLightScreenPos.x,
+              this.groundY + 6,
+              140 * playerLightScreenPos.lightPct + 35
+            );
+            refl.addColorStop(0, `rgba(247, 198, 104, ${0.26 * playerLightScreenPos.lightPct})`);
+            refl.addColorStop(1, 'rgba(247, 198, 104, 0)');
+            ctx.fillStyle = refl;
+            ctx.fillRect(rLeft, this.groundY, rRight - rLeft, 20);
+          }
+        }
+
+        // Exposed gnarled roots + broken weathered cliff-edge marker stub
+        const drawCliffDetails = (edgeWorldX, dir) => {
           if (edgeWorldX < viewLeft || edgeWorldX > viewRight) return;
           const ex = edgeWorldX - cameraX;
-          ctx.strokeStyle = '#04060a';
+
+          // Snapped timber guardrail post leaning slightly toward the chasm
+          ctx.strokeStyle = '#030508';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(ex - dir * 10, this.groundY + 3);
+          ctx.lineTo(ex - dir * 5, this.groundY - 22);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(175, 208, 238, 0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(ex - dir * 10 + dir * 2, this.groundY + 1);
+          ctx.lineTo(ex - dir * 5 + dir * 2, this.groundY - 22);
+          ctx.stroke();
+
+          // Dangling roots overhanging the sheer cliff drop
+          ctx.strokeStyle = '#020407';
           ctx.lineWidth = 3;
           for (let r = 0; r < 3; r++) {
-            const ry = this.groundY + 8 + r * 14;
+            const ry = this.groundY + 10 + r * 16;
             const rLen = 14 + ((edgeWorldX * 7 + r * 13) % 18);
             ctx.beginPath();
             ctx.moveTo(ex, ry);
-            ctx.quadraticCurveTo(ex + dir * rLen * 0.6, ry + 6, ex + dir * rLen, ry + 18);
+            ctx.quadraticCurveTo(ex + dir * rLen * 0.65, ry + 7, ex + dir * rLen, ry + 20);
             ctx.stroke();
           }
         };
-        if (seg.start > -300) drawCliffRoots(seg.start, -1);
-        if (seg.end < level.length + 1000) drawCliffRoots(seg.end, 1);
+        if (hasLeftCliff) drawCliffDetails(seg.start, -1);
+        if (hasRightCliff) drawCliffDetails(seg.end, 1);
 
         // Grass blades along segment
         const firstTuft = Math.ceil(Math.max(seg.start, viewLeft) / 48) * 48;
-        ctx.strokeStyle = '#030508';
+        ctx.strokeStyle = '#020407';
         ctx.lineWidth = 2;
         for (let gx = firstTuft; gx < Math.min(seg.end - 8, viewRight); gx += 48) {
           const sx = gx - cameraX;
@@ -618,22 +692,6 @@
           ctx.quadraticCurveTo(sx + 7 + lean * 0.5, this.groundY - h * 0.5, sx + 9 + lean, this.groundY - h * 0.85);
           ctx.stroke();
         }
-      }
-
-      // 4. Wet ground reflection streak beneath runner's jar
-      if (playerLightScreenPos && playerLightScreenPos.lightPct > 0.05) {
-        const refl = ctx.createRadialGradient(
-          playerLightScreenPos.x,
-          this.groundY + 6,
-          4,
-          playerLightScreenPos.x,
-          this.groundY + 6,
-          140 * playerLightScreenPos.lightPct + 35
-        );
-        refl.addColorStop(0, `rgba(247, 198, 104, ${0.22 * playerLightScreenPos.lightPct})`);
-        refl.addColorStop(1, 'rgba(247, 198, 104, 0)');
-        ctx.fillStyle = refl;
-        ctx.fillRect(playerLightScreenPos.x - 180, this.groundY, 360, 22);
       }
 
       // 5. Roadside dim shrine lanterns (checkpoints / landmarks)
@@ -655,15 +713,18 @@
         const sx = pl.x - cameraX + (pl.shake > 0 ? (Math.random() - 0.5) * 4 : 0);
         const sy = pl.y + pl.dropY;
 
-        // Support timber silhouette struts (for non-crumbling bridges)
+        // Support timber silhouette struts (for non-crumbling bridges; pilings plunge into chasm if over a pit)
         if (!pl.crumbling) {
-          ctx.strokeStyle = '#04060a';
+          const legOverPit = (wx) => level.pits.some((pt) => wx > pt.x && wx < pt.x + pt.w);
+          const leftBottom = legOverPit(pl.x + 12) ? this.H + 10 : this.groundY + 6;
+          const rightBottom = legOverPit(pl.x + pl.w - 12) ? this.H + 10 : this.groundY + 6;
+          ctx.strokeStyle = '#030508';
           ctx.lineWidth = 7;
           ctx.beginPath();
           ctx.moveTo(sx + 18, sy + pl.h);
-          ctx.lineTo(sx + 6, this.groundY + 6);
+          ctx.lineTo(sx + 6, leftBottom);
           ctx.moveTo(sx + pl.w - 18, sy + pl.h);
-          ctx.lineTo(sx + pl.w - 6, this.groundY + 6);
+          ctx.lineTo(sx + pl.w - 6, rightBottom);
           ctx.stroke();
 
           // Cross-bracing
