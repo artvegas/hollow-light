@@ -472,18 +472,39 @@
       this.shakeMag = Math.max(this.shakeMag, mag);
     }
 
-    _spawnDust(x, y, count) {
-      for (let i = 0; i < count; i++) {
+    _spawnDust(x, y, count, onWood = false) {
+      const heavy = count >= 10;
+      // Expanding glossy mud-puddle splash ring right under the striking boot!
+      if (!onWood) {
+        this.forest.spawnBootSplash(x, y, heavy);
+      }
+
+      const rainScale = this.level ? Math.max(0.35, this.level.rain + 0.35) : 0.6;
+      const total = Math.round(count * (0.8 + rainScale * 0.65));
+
+      for (let i = 0; i < total; i++) {
+        const isMud = !onWood && Math.random() < 0.52;
+        const isLeaf = !onWood && heavy && Math.random() < 0.22;
+        // Fan droplets backward (kick-back) and forward (splash spray on landing!)
+        const dir = heavy && Math.random() < 0.35 ? 1 : -1;
+        const speedX = dir * (45 + Math.random() * (heavy ? 185 : 135));
+        const speedY = -(55 + Math.random() * (heavy ? 175 : 115));
+
         this.particles.push({
           x: x + (Math.random() - 0.5) * 14,
-          y: y - 2,
-          vx: -40 - Math.random() * 90,
-          vy: -20 - Math.random() * 65,
-          r: 1.5 + Math.random() * 2.5,
-          color: 'rgba(185, 208, 232, 0.45)',
+          y: y - 1 - Math.random() * 3,
+          vx: speedX,
+          vy: speedY,
+          r: isLeaf ? 2.6 : isMud ? 1.7 + Math.random() * 2.1 : 1.1 + Math.random() * 1.4,
+          color: isLeaf
+            ? '#332417'
+            : isMud
+            ? (Math.random() < 0.5 ? '#261b12' : '#19130d')
+            : 'rgba(198, 214, 206, 0.72)',
+          streak: !isMud && !isLeaf,
           life: 0,
-          maxLife: 0.28 + Math.random() * 0.2,
-          gravity: 160
+          maxLife: (isLeaf ? 0.45 : isMud ? 0.38 : 0.28) + Math.random() * 0.18,
+          gravity: isLeaf ? 190 : isMud ? 620 : 480
         });
       }
     }
@@ -584,7 +605,7 @@
         this.audio,
         (wx) => this._isOverPit(wx),
         this.platforms,
-        (dx, dy, count) => this._spawnDust(dx, dy, count)
+        (dx, dy, count, onWood) => this._spawnDust(dx, dy, count, onWood)
       );
 
       // Smooth camera lead (shows generous lookahead into the dark woods)
@@ -948,7 +969,8 @@
         this.level,
         this.platforms,
         this.obstacles,
-        { x: jarScreenX, y: jarScreenY, lightPct }
+        { x: jarScreenX, y: jarScreenY, lightPct },
+        this.player.x
       );
 
       // 3. Rain & Road Ripples (drawn beneath darkness so rain shines inside light pools,
@@ -958,16 +980,27 @@
       // 4. Articulated Silhouette Runner, Scarf, Jar & Net
       this.player.draw(ctx, this.cameraX, lightPct, this.time);
 
-      // 5. Particles
+      // 5. Particles (including arcing rainwater splash streaks & dark mud splatter!)
       for (let i = 0; i < this.particles.length; i++) {
         const p = this.particles[i];
         const a = 1 - p.life / p.maxLife;
+        const px = p.x - this.cameraX;
         ctx.save();
         ctx.globalAlpha = a;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x - this.cameraX, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.streak) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.r;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px, p.y);
+          ctx.lineTo(px - p.vx * 0.028, p.y - p.vy * 0.028);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(px, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 

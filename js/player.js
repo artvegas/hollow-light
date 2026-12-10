@@ -4,17 +4,19 @@
 
   // =========================================================================
   // AUTHENTIC 8-PHASE MUYBRIDGE HUMAN RUN CYCLE KEYFRAMES
-  // Angles in radians: 0 = straight down, + = forward, - = backward
+  // rT/lT: thigh angle (0=down, +=forward, -=back)
+  // rK/lK: knee bend (radians)
+  // rF/lF: WORLD foot sole angle (0=flat on ground, -=toes up, +=heel lifted/toe-off)
   // =========================================================================
   const HALF_CYCLE = [
-    // 0: Right Contact (foot strikes just ahead of hip, knee cushioned, left leg trailing)
-    { hipDrop: 0.4,  lean: 0.23, rT:  0.54, rK: 0.22, rA:  0.16, lT: -0.50, lK: 1.05, lA: -0.38 },
-    // 1: Right Mid-Stance / Weight Absorption (LOWEST hip, knee cushions weight, left heel tucks high)
-    { hipDrop: 4.0,  lean: 0.26, rT:  0.04, rK: 0.44, rA: -0.02, lT: -0.08, lK: 1.62, lA: -0.18 },
-    // 2: Right Drive / Full-Extension Toe-Off (powerful rearward extension, left knee drives forward)
-    { hipDrop: -1.4, lean: 0.25, rT: -0.52, rK: 0.14, rA: -0.52, lT:  0.62, lK: 1.18, lA:  0.05 },
-    // 3: Flight Phase (HIGHEST hip, airborne, left shin unfolds to reach)
-    { hipDrop: -4.8, lean: 0.21, rT: -0.60, rK: 0.72, rA: -0.44, lT:  0.72, lK: 0.56, lA:  0.18 }
+    // 0: Right Contact (heel strike ahead of hip, toes tilted up, left foot trailing behind)
+    { hipDrop: 0.4,  lean: 0.23, rT:  0.52, rK: 0.20, rF: -0.26, lT: -0.48, lK: 1.05, lF:  0.72 },
+    // 1: Right Mid-Stance / Weight Absorption (LOWEST hip, right boot planted FLAT on mud, left heel tucked high)
+    { hipDrop: 3.6,  lean: 0.26, rT:  0.04, rK: 0.40, rF:  0.00, lT: -0.06, lK: 1.58, lF:  0.55 },
+    // 2: Right Drive / Full-Extension Toe-Off (heel lifts high pushing off ball of boot, left knee drives forward)
+    { hipDrop: -1.4, lean: 0.25, rT: -0.48, rK: 0.14, rF:  0.62, lT:  0.60, lK: 1.15, lF: -0.10 },
+    // 3: Flight Phase (HIGHEST hip, airborne, left boot reaches forward for next strike)
+    { hipDrop: -4.6, lean: 0.21, rT: -0.58, rK: 0.72, rF:  0.82, lT:  0.70, lK: 0.54, lF: -0.20 }
   ];
 
   const RUN_KEYS = [
@@ -22,8 +24,8 @@
     ...HALF_CYCLE.map((k) => ({
       hipDrop: k.hipDrop,
       lean: k.lean,
-      rT: k.lT, rK: k.lK, rA: k.lA,
-      lT: k.rT, lK: k.rK, lA: k.rA
+      rT: k.lT, rK: k.lK, rF: k.lF,
+      lT: k.rT, lK: k.rK, lF: k.rF
     }))
   ];
 
@@ -52,10 +54,10 @@
       lean: catmull(k0.lean, k1.lean, k2.lean, k3.lean, t),
       rT: catmull(k0.rT, k1.rT, k2.rT, k3.rT, t),
       rK: catmull(k0.rK, k1.rK, k2.rK, k3.rK, t),
-      rA: catmull(k0.rA, k1.rA, k2.rA, k3.rA, t),
+      rF: catmull(k0.rF, k1.rF, k2.rF, k3.rF, t),
       lT: catmull(k0.lT, k1.lT, k2.lT, k3.lT, t),
       lK: catmull(k0.lK, k1.lK, k2.lK, k3.lK, t),
-      lA: catmull(k0.lA, k1.lA, k2.lA, k3.lA, t)
+      lF: catmull(k0.lF, k1.lF, k2.lF, k3.lF, t)
     };
   }
 
@@ -239,7 +241,7 @@
         this.squashX = 0.88;
         this.squashY = 1.14;
         if (audio) audio.playJump();
-        if (onStepDust) onStepDust(this.x, this.y, 6);
+        if (onStepDust) onStepDust(this.x - 4, this.y, 11, this.onPlatform);
       }
 
       // Variable jump press duration gravity curve
@@ -312,7 +314,7 @@
         this.squashY = 0.88;
         this.fastFalling = false;
         if (audio) audio.playLand(false);
-        if (onStepDust) onStepDust(this.x, this.y, 7);
+        if (onStepDust) onStepDust(this.x, this.y, 12, this.onPlatform);
       }
 
       this.squashX += (1 - this.squashX) * Math.min(1, dt * 14);
@@ -327,7 +329,7 @@
         const prevIdx = Math.floor(prevCycle * 2);
         if (stepIdx !== prevIdx) {
           if (audio) audio.playFootstep(this.onPlatform);
-          if (onStepDust) onStepDust(this.x - 4, this.y, 3);
+          if (onStepDust) onStepDust(this.x + 6, this.y, 7, this.onPlatform);
         }
       } else {
         this.cycleT = (this.cycleT + dt * 0.45) % 1;
@@ -571,8 +573,8 @@
         );
       }
 
-      // 2. Sculpted Human Legs (Quadriceps, Patella, Calf Muscle Curve, Tall Laced Field Boots & Toe Flex!)
-      const drawLeg = (thighA, kneeB, ankleA, isBack) => {
+      // 2. Sculpted Human Legs & Visible Laced Leather Field Boots (world-oriented sole + heel + toe-box!)
+      const drawLeg = (thighA, kneeB, footWorldA, isBack) => {
         const tA = dashing
           ? (isBack ? -0.68 : 0.78)
           : grounded
@@ -583,10 +585,10 @@
           : grounded
           ? kneeB
           : (this.vy < 0 ? (isBack ? 0.85 : 1.12) : (isBack ? 0.55 : 0.34));
-        const aA = grounded ? ankleA : -0.25;
+        const fA = grounded ? footWorldA : (this.vy < 0 ? 0.35 : 0.15);
 
-        const thighLen = 22.5;
-        const shinLen = 21.5;
+        const thighLen = 22.0;
+        const shinLen = 20.5;
 
         const kx = hipX + Math.sin(tA) * thighLen;
         const ky = hipY + Math.cos(tA) * thighLen;
@@ -594,68 +596,91 @@
         const ax = kx + Math.sin(shinAng) * shinLen;
         const ay = ky + Math.cos(shinAng) * shinLen;
 
-        const trouserCol = isGhost ? '#f7c768' : (isBack ? '#020306' : '#06080d');
-        const bootCol = isGhost ? '#f7c768' : (isBack ? '#010204' : '#030508');
-        const rimCol = isGhost || isBack ? null : 'rgba(130, 152, 178, 0.15)';
+        const trouserCol = isGhost ? '#f7c768' : (isBack ? '#030407' : '#080b10');
+        const bootLeather = isGhost ? '#f7c768' : (isBack ? '#0c0a08' : '#181410');
+        const rimCol = isGhost || isBack ? null : 'rgba(138, 156, 178, 0.18)';
 
-        // Thigh + knee joint + calf/boot
+        // Thigh + knee joint + tall dark-leather field boot calf shaft
         this._drawAnatomicalSeg(ctx, hipX, hipY, kx, ky, 4.1, 4.5, 2.8, 2.5, 0.42, 4.6, 4.1, trouserCol, rimCol);
         ctx.fillStyle = trouserCol;
         ctx.beginPath();
         ctx.arc(kx, ky, 2.7, 0, Math.PI * 2);
         ctx.fill();
 
-        this._drawAnatomicalSeg(ctx, kx, ky, ax, ay, 2.6, 2.5, 1.45, 1.55, 0.32, 2.6, 3.9, bootCol, rimCol);
+        // Calf & tall leather boot shaft (weathered dark umber-obsidian leather so boots read clearly!)
+        const cuffT = 0.24;
+        const cx = kx + (ax - kx) * cuffT;
+        const cy = ky + (ay - ky) * cuffT;
+        this._drawAnatomicalSeg(ctx, kx, ky, cx, cy, 2.6, 2.5, 2.7, 2.7, 0.5, 2.7, 2.7, trouserCol, null);
+        this._drawAnatomicalSeg(ctx, cx, cy, ax, ay, 2.8, 2.9, 1.75, 1.85, 0.25, 2.8, 3.8, bootLeather, isGhost || isBack ? null : 'rgba(175, 152, 120, 0.26)');
 
-        // Tall laced leather field-boot details (cuff fold + subtle tarnished laces)
-        if (!isGhost && !isBack) {
-          const cx = kx + (ax - kx) * 0.26;
-          const cy = ky + (ay - ky) * 0.26;
-          ctx.strokeStyle = 'rgba(145, 165, 190, 0.28)';
-          ctx.lineWidth = 1.25;
+        // Boot top buckle strap & tarnished eyelet lacing
+        if (!isGhost) {
+          ctx.strokeStyle = isBack ? 'rgba(110, 96, 76, 0.25)' : 'rgba(178, 152, 114, 0.42)';
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(cx - 2.6, cy);
-          ctx.lineTo(cx + 2.5, cy + 0.5);
+          ctx.moveTo(cx - 2.8, cy);
+          ctx.lineTo(cx + 2.8, cy + 0.5);
           ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(165, 145, 110, 0.34)';
-          ctx.lineWidth = 0.7;
-          for (let f = 0.38; f <= 0.76; f += 0.19) {
-            const lx = kx + (ax - kx) * f;
-            const ly = ky + (ay - ky) * f;
-            ctx.beginPath();
-            ctx.moveTo(lx - 1.3, ly);
-            ctx.lineTo(lx + 1.4, ly + 0.4);
-            ctx.stroke();
+          if (!isBack) {
+            ctx.strokeStyle = 'rgba(190, 165, 125, 0.45)';
+            ctx.lineWidth = 0.75;
+            for (let f = 0.42; f <= 0.80; f += 0.19) {
+              const lx = kx + (ax - kx) * f;
+              const ly = ky + (ay - ky) * f;
+              ctx.beginPath();
+              ctx.moveTo(lx - 1.3, ly);
+              ctx.lineTo(lx + 1.6, ly + 0.4);
+              ctx.stroke();
+            }
           }
         }
 
-        // Articulated Human Boot Foot (Heel -> Arch -> Ball -> Toe Flex!)
-        const footAng = shinAng + Math.PI * 0.5 + aA;
-        const fCos = Math.cos(footAng);
-        const fSin = Math.sin(footAng);
-        const heelX = ax - fCos * 2.6 - Math.sin(shinAng) * 2.0;
-        const heelY = ay - fSin * 2.6 + Math.cos(shinAng) * 2.0;
-        const ballX = ax + fCos * 5.2;
-        const ballY = ay + fSin * 5.2;
-        const toeFlex = aA < -0.25 ? 0.34 : 0.05;
-        const toeX = ballX + Math.cos(footAng - toeFlex) * 3.4;
-        const toeY = ballY + Math.sin(footAng - toeFlex) * 3.4;
+        // Sculpted World-Space Leather Field Boot (Heel, Sturdy Sole, Arched Instep & Toe-Box!)
+        // footWorldA = 0 -> flat horizontal sole pointing +X!
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(fA);
 
-        ctx.fillStyle = bootCol;
+        // Main boot vamp, heel counter & rounded toe box
+        ctx.fillStyle = bootLeather;
         ctx.beginPath();
-        ctx.moveTo(ax - fCos * 1.7, ay - fSin * 1.7);
-        ctx.lineTo(ax + fCos * 2.0, ay + fSin * 2.0);
-        ctx.lineTo(ballX, ballY);
-        ctx.lineTo(toeX, toeY + 1.0);
-        ctx.lineTo(ballX - 0.5, ballY + 2.1);
-        ctx.lineTo(heelX, heelY + 1.3);
+        ctx.moveTo(-2.4, -1.5);       // back ankle
+        ctx.lineTo(1.8, -1.6);        // front ankle/instep
+        ctx.quadraticCurveTo(5.8, -0.8, 9.6, 1.2); // sloped vamp into toe box
+        ctx.quadraticCurveTo(10.6, 2.2, 9.8, 3.3); // rounded boot toe
+        ctx.lineTo(2.4, 3.3);         // ball of sole
+        ctx.lineTo(1.5, 2.6);         // arch cut-in
+        ctx.lineTo(0.4, 3.4);         // front of chunky boot heel
+        ctx.lineTo(-2.9, 3.4);        // back of heel
         ctx.closePath();
         ctx.fill();
+
+        if (!isGhost) {
+          // Subtle wet-leather rim sheen along top of boot vamp & toe cap (makes boots clearly readable!)
+          ctx.strokeStyle = isBack ? 'rgba(135, 122, 102, 0.24)' : 'rgba(195, 174, 142, 0.44)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(1.6, -1.2);
+          ctx.quadraticCurveTo(5.6, -0.5, 9.5, 1.3);
+          ctx.stroke();
+
+          // Distinct sturdy muddy-rubber sole strip along bottom
+          ctx.strokeStyle = isBack ? 'rgba(65, 58, 48, 0.4)' : 'rgba(115, 102, 84, 0.55)';
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(-2.8, 3.2);
+          ctx.lineTo(0.4, 3.2);
+          ctx.moveTo(2.2, 3.1);
+          ctx.lineTo(9.8, 3.1);
+          ctx.stroke();
+        }
+        ctx.restore();
       };
 
       // Back Leg (Left)
-      drawLeg(pose.lT, pose.lK, pose.lA, true);
+      drawLeg(pose.lT, pose.lK, pose.lF, true);
 
       // 3. Rear Arm (bent elbow counter-swing) & Swinging Glass Firefly Jar
       if (!isGhost) {
@@ -728,7 +753,7 @@
       }
 
       // Front Leg (Right)
-      drawLeg(pose.rT, pose.rK, pose.rA, false);
+      drawLeg(pose.rT, pose.rK, pose.rF, false);
 
       // 4. DEEP OBSIDIAN-NOIR WEATHERED FIELD COAT TORSO
       const torsoFill = isGhost ? '#f7c768' : null;
