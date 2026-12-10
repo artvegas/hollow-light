@@ -1212,19 +1212,9 @@
     }
 
     _renderDarknessSafetyGleam(ctx, lightPct) {
-      // Faint glowing eyes + faint rain splashes near cliff edges remain subtly legible even in pitch black
+      // Subtle eye slit & whisper-faint wisp + faint road ripples remain subtly legible even in pitch black
       const sx = this.player.x - this.cameraX;
-      const sy = this.player.y;
-      if (!this.player.blinking) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(235, 245, 255, 0.92)';
-        ctx.shadowColor = 'rgba(200, 228, 255, 0.95)';
-        ctx.shadowBlur = 9;
-        ctx.beginPath();
-        ctx.arc(sx + 8, sy - 60, 2.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      this.player.drawEyeOverlay(ctx, this.cameraX, lightPct);
 
       // Very faint road ripples right ahead so observant players can read chasm drop-offs in pitch dark
       const ripples = this.forest.ripples;
