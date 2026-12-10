@@ -27,6 +27,12 @@
         fore: null
       };
 
+      // Preload seamless hand-painted near-monochrome dark cloud-forest backdrops
+      this.bgImages = {
+        deep: this._loadBgImage('assets/bg_forest_deep.jpg'),
+        storm: this._loadBgImage('assets/bg_forest_storm.jpg')
+      };
+
       this.grainCanvas = this._createGrainCanvas();
       this.rainDrops = [];
       this.ripples = [];
@@ -36,6 +42,14 @@
       this.puddles = [];
 
       this._initWeatherAndDynamics();
+    }
+
+    _loadBgImage(src) {
+      const img = new Image();
+      img.ready = false;
+      img.onload = () => { img.ready = true; };
+      img.src = src;
+      return img;
     }
 
     _createGrainCanvas() {
@@ -128,11 +142,6 @@
     }
 
     buildForLevel(level) {
-      const p = level.palette;
-      const moss = p.mossTint || '#1b2c1e';
-      this.layers.far = this._buildFarDenseWoodlandStrip(p.farTree, 101 + level.id * 37);
-      this.layers.mid = this._buildMidLaurelCathedralStrip(p.midTree, moss, 211 + level.id * 53);
-      this.layers.near = this._buildNearSlenderCanopyStrip(p.nearTree, moss, 331 + level.id * 71);
       this.layers.fore = this._buildForegroundFramingStrip(449 + level.id * 89);
 
       // Deterministic rain-slicked mud puddles scattered along solid ground
@@ -604,74 +613,81 @@
       }
     }
 
+    // Draw seamless painted forest image with silky 36-band upper-canopy wind breeze shear
+    _drawPaintedForestWithBreeze(ctx, img, scrollX, swayPx) {
+      const w = this.W;
+      const h = this.H;
+      const bands = 36;
+      const bandH = Math.ceil(h / bands);
+      for (let b = 0; b < bands; b++) {
+        const y = b * bandH;
+        const bh = Math.min(bandH, h - y);
+        // Smooth quadratic falloff: canopy top sways organically in wind, roots stay locked at groundY!
+        const heightFrac = Math.max(0, 1 - (y + bh * 0.5) / this.groundY);
+        const shift = swayPx * heightFrac * heightFrac;
+        const sx = scrollX - shift;
+        const off = -((sx % w) + w) % w;
+        ctx.drawImage(img, 0, y, w, bh, off, y, w, bh);
+        if (off + w < w) {
+          ctx.drawImage(img, 0, y, w, bh, off + w, y, w, bh);
+        }
+      }
+    }
+
     drawBackdrop(ctx, cameraX, time, level, lightningAlpha) {
       const p = level.palette;
 
-      // Near-monochrome smoky ash-forest sky filtering through canopy mist
+      // Fallback dark gradient while JPEG loads (first ~50ms)
       const sky = ctx.createLinearGradient(0, 0, 0, this.H);
       sky.addColorStop(0, p.skyTop);
-      sky.addColorStop(0.42, p.skyMid);
-      sky.addColorStop(0.82, p.skyLow);
-      sky.addColorStop(1, '#090b0a');
+      sky.addColorStop(0.5, p.skyMid);
+      sky.addColorStop(1, '#070908');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, this.W, this.H);
 
-      if (lightningAlpha > 0.01) {
-        ctx.fillStyle = `rgba(220, 228, 224, ${lightningAlpha * 0.44})`;
+      // 1. Primary Seamless Painted Ancient Dark Cloud-Forest (dense crooked mossy trees!)
+      const bgImg = level.id >= 2 ? this.bgImages.storm : this.bgImages.deep;
+      const windGust = Math.sin(time * 0.9) * 0.5 + 0.5;
+      const canopySway = Math.sin(time * 1.25) * (4.5 + windGust * 3.5) + Math.sin(time * 2.9) * 1.6;
+
+      if (bgImg && bgImg.ready) {
+        // Subtle parallax depth pass: slightly deeper/slower atmospheric layer + main crisp layer
+        this._drawPaintedForestWithBreeze(ctx, bgImg, cameraX * 0.26, canopySway);
+
+        // Chapter mood darkening tint so later chapters sink deeper into nocturnal noir
+        const darkTint = [0.10, 0.16, 0.14, 0.22, 0.30][level.id] || 0.14;
+        ctx.fillStyle = `rgba(4, 6, 5, ${darkTint})`;
         ctx.fillRect(0, 0, this.W, this.H);
       }
 
-      // Soft hazy canopy opening glow (like reference top-center pale misty light!)
-      const gapX = this.W * 0.58 - (cameraX * 0.005) % 180;
-      const gapY = 64;
-      const gapGlow = ctx.createRadialGradient(gapX, gapY, 22, gapX, gapY, 370);
-      gapGlow.addColorStop(0, 'rgba(224, 232, 226, 0.34)');
-      gapGlow.addColorStop(0.45, 'rgba(155, 168, 160, 0.14)');
-      gapGlow.addColorStop(1, 'rgba(25, 30, 27, 0)');
-      ctx.fillStyle = gapGlow;
-      ctx.beginPath();
-      ctx.arc(gapX, gapY, 370, 0, Math.PI * 2);
-      ctx.fill();
+      // Lightning sky flash (monochrome silver-white)
+      if (lightningAlpha > 0.01) {
+        ctx.fillStyle = `rgba(220, 228, 224, ${lightningAlpha * 0.42})`;
+        ctx.fillRect(0, 0, this.W, this.H);
+      }
 
-      // Diffused diagonal mist shafts filtering softly between slender trunks
+      // 2. Diffused volumetric misty light shafts drifting slowly through the canopy gaps
       ctx.save();
-      const shaftOffset = (cameraX * 0.07) % 440;
+      const shaftOffset = (cameraX * 0.09 + time * 8) % 440;
       for (let i = -1; i < 4; i++) {
         const sx = i * 440 - shaftOffset + 210;
         const grad = ctx.createLinearGradient(sx, 0, sx - 130, this.groundY);
-        grad.addColorStop(0, 'rgba(210, 220, 212, 0.08)');
-        grad.addColorStop(0.65, 'rgba(165, 176, 168, 0.032)');
+        grad.addColorStop(0, 'rgba(218, 226, 220, 0.09)');
+        grad.addColorStop(0.65, 'rgba(170, 180, 172, 0.035)');
         grad.addColorStop(1, 'rgba(140, 150, 144, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(sx, 0);
-        ctx.lineTo(sx + 88, 0);
+        ctx.lineTo(sx + 92, 0);
         ctx.lineTo(sx - 92, this.groundY);
-        ctx.lineTo(sx - 210, this.groundY);
+        ctx.lineTo(sx - 215, this.groundY);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
 
-      const windSwayMid = Math.sin(time * 1.15) * 5.5 + Math.sin(time * 2.6) * 2.2;
-      const windSwayNear = Math.sin(time * 1.35 + 0.8) * 9.5 + Math.sin(time * 3.1) * 3.2;
-
-      // Layer 1: Dense far misty woodland
-      this._drawTiledWithBreeze(ctx, this.layers.far, cameraX * 0.12, windSwayMid * 0.4);
-
-      // Dense cloud-forest atmospheric haze separating far & mid trees
-      const midFog = ctx.createLinearGradient(0, this.groundY - 310, 0, this.H);
-      midFog.addColorStop(0, 'rgba(42, 48, 44, 0)');
-      midFog.addColorStop(0.55, `rgba(72, 82, 75, ${0.30 * level.fogDensity})`);
-      midFog.addColorStop(1, `rgba(22, 26, 23, ${0.44 * level.fogDensity})`);
-      ctx.fillStyle = midFog;
-      ctx.fillRect(0, this.groundY - 310, this.W, this.H - (this.groundY - 310));
-
-      // Layer 2: Mid-far crowded laurel cathedral + live swaying mid boughs
-      this._drawTiledWithBreeze(ctx, this.layers.mid, cameraX * 0.26, windSwayMid);
+      // 3. Mid-depth live fluttering forest leaves & wind-swaying overhanging boughs
       this._drawSwayingBoughs(ctx, cameraX, time, level, false);
-
-      // Mid-depth live fluttering forest leaves
       for (let i = 0; i < this.fallingLeaves.length; i++) {
         const lf = this.fallingLeaves[i];
         if (lf.depth >= 0.5) continue;
@@ -686,11 +702,8 @@
         ctx.restore();
       }
 
-      // Layer 3: Mid-near slender mossy forest + live swaying near boughs & hanging moss
-      this._drawTiledWithBreeze(ctx, this.layers.near, cameraX * 0.50, windSwayNear);
+      // 4. Near live wind-swaying mossy canopy boughs, hanging vines & fluttering near leaves
       this._drawSwayingBoughs(ctx, cameraX, time, level, true);
-
-      // Near-depth live fluttering forest leaves
       for (let i = 0; i < this.fallingLeaves.length; i++) {
         const lf = this.fallingLeaves[i];
         if (lf.depth < 0.5) continue;
@@ -705,7 +718,7 @@
         ctx.restore();
       }
 
-      // Drifting low grey-sage woodland fog banks
+      // 5. Drifting low grey-sage woodland mist banks hovering above the muddy forest floor
       for (let i = 0; i < this.fogPuffs.length; i++) {
         const f = this.fogPuffs[i];
         const fg = ctx.createRadialGradient(f.x, f.y, 12, f.x, f.y, f.rx);
