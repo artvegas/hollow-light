@@ -66,13 +66,14 @@
       fogDensity: 0.45,
       lightning: false,
       palette: {
-        skyTop: '#060a10',
-        skyMid: '#121b26',
-        skyLow: '#23303e',
-        moon: '#dce7f5',
-        farTree: '#15202b',
-        midTree: '#0d141c',
-        nearTree: '#06090e'
+        skyTop: '#0b0e0c',
+        skyMid: '#1a201c',
+        skyLow: '#2b332d',
+        moon: '#d6ddd8',
+        farTree: '#1b221d',
+        midTree: '#101511',
+        nearTree: '#060807',
+        mossTint: '#1b2a1d'
       },
       shrines: [lantern(520), lantern(4650), lantern(9100)],
       pits: [
@@ -167,13 +168,14 @@
       fogDensity: 0.6,
       lightning: false,
       palette: {
-        skyTop: '#05080d',
-        skyMid: '#0f1822',
-        skyLow: '#1c2a37',
-        moon: '#cfe0f2',
-        farTree: '#121c26',
-        midTree: '#0b1118',
-        nearTree: '#05080d'
+        skyTop: '#090c0b',
+        skyMid: '#161b18',
+        skyLow: '#252c27',
+        moon: '#ccd4cf',
+        farTree: '#181e1a',
+        midTree: '#0e1310',
+        nearTree: '#050706',
+        mossTint: '#18261a'
       },
       shrines: [lantern(460), lantern(5850), lantern(11200)],
       pits: [
@@ -265,13 +267,14 @@
       fogDensity: 0.65,
       lightning: false,
       palette: {
-        skyTop: '#05070b',
-        skyMid: '#0e151e',
-        skyLow: '#192430',
-        moon: '#b7cade',
-        farTree: '#101821',
-        midTree: '#090f15',
-        nearTree: '#04060a'
+        skyTop: '#080a09',
+        skyMid: '#141815',
+        skyLow: '#202621',
+        moon: '#c0c8c3',
+        farTree: '#151a16',
+        midTree: '#0b0f0c',
+        nearTree: '#040605',
+        mossTint: '#1a2618'
       },
       shrines: [lantern(440), lantern(6400), lantern(12600)],
       pits: [
@@ -374,13 +377,14 @@
       fogDensity: 0.58,
       lightning: true,
       palette: {
-        skyTop: '#04060a',
-        skyMid: '#0c131d',
-        skyLow: '#172230',
-        moon: '#c8d9eb',
-        farTree: '#0e1620',
-        midTree: '#070c13',
-        nearTree: '#030508'
+        skyTop: '#060808',
+        skyMid: '#121615',
+        skyLow: '#1e2421',
+        moon: '#cad2ce',
+        farTree: '#141816',
+        midTree: '#0a0d0b',
+        nearTree: '#040504',
+        mossTint: '#162118'
       },
       shrines: [lantern(420), lantern(7200), lantern(14200)],
       pits: [
@@ -492,13 +496,14 @@
       fogDensity: 0.72,
       lightning: true,
       palette: {
-        skyTop: '#020306',
-        skyMid: '#080d14',
-        skyLow: '#111a24',
-        moon: '#9fb4cb',
-        farTree: '#0a1017',
-        midTree: '#05080d',
-        nearTree: '#020306'
+        skyTop: '#040505',
+        skyMid: '#0d100e',
+        skyLow: '#171c19',
+        moon: '#b2bab5',
+        farTree: '#101411',
+        midTree: '#080a09',
+        nearTree: '#030403',
+        mossTint: '#141e16'
       },
       shrines: [lantern(400), lantern(8200), lantern(15800)],
       pits: [

@@ -1,8 +1,8 @@
-// Hollow Light — Moody Silhouette Noir Dark Forest Parallax & World Renderer
+// Hollow Light — Earthy Near-Monochrome Ancient Dark Forest Parallax & World Renderer
 (function (global) {
   'use strict';
 
-  // Deterministic PRNG (Mulberry32) so forest silhouettes are consistent & crisp
+  // Deterministic PRNG (Mulberry32)
   function makeRng(seed) {
     let a = seed >>> 0;
     return function () {
@@ -48,7 +48,7 @@
         img.data[i] = v;
         img.data[i + 1] = v;
         img.data[i + 2] = v;
-        img.data[i + 3] = 14;
+        img.data[i + 3] = 15;
       }
       g.putImageData(img, 0, 0);
       return c;
@@ -61,287 +61,368 @@
           y: Math.random() * this.H,
           len: 14 + Math.random() * 20,
           speed: 780 + Math.random() * 440,
-          alpha: 0.14 + Math.random() * 0.25
+          alpha: 0.14 + Math.random() * 0.24
         });
       }
       for (let i = 0; i < 24; i++) {
         this.fogPuffs.push({
           x: Math.random() * (this.W + 600) - 300,
-          y: this.groundY - 40 - Math.random() * 170,
-          rx: 180 + Math.random() * 260,
-          ry: 36 + Math.random() * 58,
-          speed: 14 + Math.random() * 26,
+          y: this.groundY - 45 - Math.random() * 190,
+          rx: 190 + Math.random() * 270,
+          ry: 38 + Math.random() * 64,
+          speed: 12 + Math.random() * 24,
           alpha: 0.045 + Math.random() * 0.06
         });
       }
       for (let i = 0; i < 36; i++) {
         this.bgSpores.push({
           x: Math.random() * this.W,
-          y: 90 + Math.random() * (this.groundY - 130),
-          r: 1 + Math.random() * 2,
+          y: 80 + Math.random() * (this.groundY - 120),
+          r: 1 + Math.random() * 1.8,
           phase: Math.random() * Math.PI * 2,
-          drift: 10 + Math.random() * 18
+          drift: 8 + Math.random() * 16
         });
       }
     }
 
     buildForLevel(level) {
       const p = level.palette;
-      this.layers.far = this._buildFarRidgeStrip(p.farTree, 101 + level.id * 37);
-      this.layers.mid = this._buildMidForestStrip(p.midTree, 211 + level.id * 53);
-      this.layers.near = this._buildNearTrunksStrip(p.nearTree, 331 + level.id * 71);
-      this.layers.fore = this._buildForegroundStrip('#020305', 449 + level.id * 89);
+      this.layers.far = this._buildFarMistWoodStrip(p.farTree, 101 + level.id * 37);
+      this.layers.mid = this._buildMidLaurelForestStrip(p.midTree, p.mossTint || '#19241b', 211 + level.id * 53);
+      this.layers.near = this._buildNearGnarledStrip(p.nearTree, p.mossTint || '#1a271c', 331 + level.id * 71);
+      this.layers.fore = this._buildForegroundFernsStrip(449 + level.id * 89);
     }
 
-    // Helper: draw a jagged gothic pine silhouette
-    _drawPine(ctx, x, baseY, height, spread, rng) {
-      const tiers = 5 + Math.floor(rng() * 4);
-      ctx.beginPath();
-      ctx.moveTo(x - spread * 0.12, baseY);
-      ctx.lineTo(x + spread * 0.12, baseY);
-      ctx.lineTo(x + spread * 0.05, baseY - height);
-      ctx.lineTo(x - spread * 0.05, baseY - height);
-      ctx.closePath();
-      ctx.fill();
-
-      for (let t = 0; t < tiers; t++) {
-        const frac = t / tiers;
-        const tierY = baseY - height * (0.22 + frac * 0.76);
-        const tierW = spread * (1.05 - frac * 0.72) * (0.85 + rng() * 0.3);
-        const tierH = (height / tiers) * (1.35 + rng() * 0.3);
-        const droop = 6 + (1 - frac) * 14;
-
+    // Helper: draw dappled organic leaf clusters (ZERO sharp triangles!)
+    _drawLeafCluster(ctx, cx, cy, radius, color, mossColor, rng, density = 14) {
+      for (let i = 0; i < density; i++) {
+        const ang = rng() * Math.PI * 2;
+        const dist = Math.sqrt(rng()) * radius;
+        const lx = cx + Math.cos(ang) * dist;
+        const ly = cy + Math.sin(ang) * dist * 0.68;
+        const rx = 4 + rng() * 9;
+        const ry = 2.5 + rng() * 5;
+        ctx.fillStyle = mossColor && rng() < 0.28 ? mossColor : color;
         ctx.beginPath();
-        ctx.moveTo(x, tierY - tierH);
-        ctx.quadraticCurveTo(x + tierW * 0.48, tierY - tierH * 0.25, x + tierW, tierY + droop);
-        ctx.lineTo(x + tierW * 0.52, tierY + droop * 0.35);
-        ctx.lineTo(x + tierW * 0.24, tierY + droop * 0.65);
-        ctx.lineTo(x, tierY + droop * 0.2);
-        ctx.lineTo(x - tierW * 0.24, tierY + droop * 0.65);
-        ctx.lineTo(x - tierW * 0.52, tierY + droop * 0.35);
-        ctx.lineTo(x - tierW, tierY + droop);
-        ctx.quadraticCurveTo(x - tierW * 0.48, tierY - tierH * 0.25, x, tierY - tierH);
-        ctx.closePath();
+        ctx.ellipse(lx, ly, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Helper: draw a gnarled dead oak / twisting dark forest tree with branches
-    _drawGnarledTree(ctx, x, baseY, trunkW, height, rng, withHangingMoss = false) {
-      const lean = (rng() - 0.5) * 44;
-      const topX = x + lean;
-      const topY = baseY - height;
+    // Helper: draw a realistic woodland fern frond (curved stem + alternating organic leaflets)
+    _drawFernFrond(ctx, x, y, len, angle, color, highlightColor, rng) {
+      const segs = 11;
+      const curve = (rng() - 0.5) * 0.55;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
 
-      // Tapered curved trunk
+      let prevX = x;
+      let prevY = y;
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs;
+        const a = angle + curve * t;
+        const nx = prevX + Math.cos(a) * (len / segs);
+        const ny = prevY + Math.sin(a) * (len / segs);
+
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        // Alternating pinnate leaflets tapering cleanly toward tip
+        const leafSize = Math.sin(t * Math.PI) * (len * 0.24) + 2;
+        const perp = a + Math.PI * 0.5;
+        for (const side of [-1, 1]) {
+          const lx = nx + Math.cos(perp * side + a * 0.25) * leafSize * side;
+          const ly = ny + Math.sin(a + side * 1.15) * leafSize;
+          ctx.fillStyle = highlightColor && t > 0.35 && t < 0.8 && side === -1 ? highlightColor : color;
+          ctx.beginPath();
+          ctx.ellipse(
+            (nx + lx) * 0.5,
+            (ny + ly) * 0.5,
+            leafSize * 0.52,
+            2.1 + (1 - t) * 1.8,
+            a + side * 1.05,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+        prevX = nx;
+        prevY = ny;
+      }
+      ctx.restore();
+    }
+
+    // Helper: draw sinuous, organically curving, gnarled laurel/cloud-forest tree (matches reference!)
+    _drawCurvedForestTree(ctx, x, baseY, trunkW, height, color, mossColor, rng, opts = {}) {
+      const {
+        canopy = true,
+        moss = false,
+        branchDepth = 3,
+        mossHanging = false
+      } = opts;
+
+      // S-curved organic spine points from root flare up into canopy
+      const steps = 7;
+      const spine = [];
+      let cx = x;
+      let drift = (rng() - 0.5) * 0.36;
+      const wavePhase = rng() * Math.PI * 2;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const cy = baseY - t * height;
+        const sway = Math.sin(t * Math.PI * 1.7 + wavePhase) * (22 + trunkW * 0.8) * t;
+        cx = x + drift * height * t * 0.45 + sway;
+        // Organic root flare at base + gnarly slight width irregularity
+        const flare = t < 0.16 ? 1 + (0.16 - t) * 3.2 : 1;
+        const gnarl = 0.86 + Math.sin(t * 14 + wavePhase) * 0.14;
+        const w = trunkW * (1 - t * 0.62) * flare * gnarl;
+        spine.push({ x: cx, y: cy, w });
+      }
+
+      // Fill organic curved trunk silhouette
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(x - trunkW * 0.65, baseY + 12);
-      ctx.quadraticCurveTo(x - trunkW * 0.35 + lean * 0.3, baseY - height * 0.48, topX - trunkW * 0.16, topY);
-      ctx.lineTo(topX + trunkW * 0.16, topY);
-      ctx.quadraticCurveTo(x + trunkW * 0.35 + lean * 0.3, baseY - height * 0.48, x + trunkW * 0.65, baseY + 12);
+      ctx.moveTo(spine[0].x - spine[0].w * 0.6, spine[0].y + 10);
+      for (let i = 1; i <= steps; i++) {
+        const p = spine[i];
+        const prev = spine[i - 1];
+        const mx = (prev.x + p.x) * 0.5 - (prev.w + p.w) * 0.25;
+        const my = (prev.y + p.y) * 0.5;
+        ctx.quadraticCurveTo(mx, my, p.x - p.w * 0.5, p.y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const p = spine[i];
+        ctx.lineTo(p.x + p.w * 0.5, p.y);
+      }
       ctx.closePath();
       ctx.fill();
 
-      // Recursive jagged limbs
-      const branchCount = 4 + Math.floor(rng() * 4);
-      const drawLimb = (bx, by, angle, len, width, depth) => {
-        if (depth <= 0 || len < 14) return;
-        const midX = bx + Math.cos(angle) * len * 0.52 + (rng() - 0.5) * 14;
-        const midY = by + Math.sin(angle) * len * 0.52 + (rng() - 0.5) * 12;
-        const ex = bx + Math.cos(angle) * len;
-        const ey = by + Math.sin(angle) * len;
+      // Subtle earthy mossy patch coating along one edge of the curved bark (reference detail!)
+      if (moss && mossColor) {
+        ctx.strokeStyle = mossColor;
+        ctx.lineWidth = Math.max(2, trunkW * 0.22);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(spine[1].x + spine[1].w * 0.32, spine[1].y);
+        for (let i = 2; i <= steps - 1; i++) {
+          ctx.lineTo(spine[i].x + spine[i].w * 0.32, spine[i].y);
+        }
+        ctx.stroke();
+      }
 
+      // Recursive sinuous arching branches + speckled foliage canopy
+      const drawBranch = (bx, by, angle, len, width, depth) => {
+        if (depth <= 0 || len < 14) return;
+        const curve = (rng() - 0.5) * 0.55;
+        const mx = bx + Math.cos(angle + curve * 0.4) * len * 0.55;
+        const my = by + Math.sin(angle + curve * 0.4) * len * 0.55;
+        const ex = bx + Math.cos(angle + curve) * len;
+        const ey = by + Math.sin(angle + curve) * len;
+
+        ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(bx, by);
-        ctx.quadraticCurveTo(midX, midY, ex, ey);
+        ctx.quadraticCurveTo(mx, my, ex, ey);
         ctx.stroke();
 
-        // Hanging moss wisps on near/mid gnarled limbs
-        if (withHangingMoss && depth === 2 && rng() > 0.35) {
-          const mossCount = 2 + Math.floor(rng() * 3);
-          ctx.lineWidth = 1.6;
-          for (let m = 0; m < mossCount; m++) {
+        // Subtle moss coating along upper side of crooked thick limbs
+        if (moss && mossColor && width > 4 && rng() > 0.35) {
+          ctx.strokeStyle = mossColor;
+          ctx.lineWidth = width * 0.34;
+          ctx.beginPath();
+          ctx.moveTo(bx, by - width * 0.28);
+          ctx.quadraticCurveTo(mx, my - width * 0.28, ex, ey - width * 0.24);
+          ctx.stroke();
+        }
+
+        // Hanging mossy lichen tendrils
+        if (mossHanging && depth === 2 && rng() > 0.35) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          const wisps = 2 + Math.floor(rng() * 3);
+          for (let m = 0; m < wisps; m++) {
             const mt = 0.25 + m * 0.24;
-            const mx = bx + (ex - bx) * mt;
-            const my = by + (ey - by) * mt;
-            const mLen = 18 + rng() * 34;
+            const wx = bx + (ex - bx) * mt;
+            const wy = by + (ey - by) * mt;
+            const wLen = 16 + rng() * 34;
             ctx.beginPath();
-            ctx.moveTo(mx, my);
-            ctx.quadraticCurveTo(mx + (rng() - 0.5) * 7, my + mLen * 0.55, mx + (rng() - 0.5) * 4, my + mLen);
+            ctx.moveTo(wx, wy);
+            ctx.quadraticCurveTo(wx + (rng() - 0.5) * 7, wy + wLen * 0.55, wx + (rng() - 0.5) * 4, wy + wLen);
             ctx.stroke();
           }
         }
 
-        const sub = 1 + (rng() > 0.35 ? 1 : 0);
-        for (let s = 0; s < sub; s++) {
-          const dir = (s === 0 ? -1 : 1) * (0.28 + rng() * 0.42);
-          drawLimb(ex, ey, angle + dir, len * (0.58 + rng() * 0.2), width * 0.62, depth - 1);
+        if (canopy && depth <= 2) {
+          this._drawLeafCluster(ctx, ex, ey, 18 + width * 4.5, color, moss ? mossColor : null, rng, depth === 1 ? 12 : 8);
+        }
+
+        const forks = depth === branchDepth ? 2 : (rng() > 0.3 ? 2 : 1);
+        for (let f = 0; f < forks; f++) {
+          const spread = (f === 0 ? -1 : 1) * (0.3 + rng() * 0.45);
+          drawBranch(ex, ey, angle + curve + spread, len * (0.62 + rng() * 0.18), width * 0.62, depth - 1);
         }
       };
 
-      for (let i = 0; i < branchCount; i++) {
-        const hFrac = 0.36 + (i / branchCount) * 0.6;
-        const bx = x + lean * hFrac;
-        const by = baseY - height * hFrac;
+      const numBranches = 3 + Math.floor(rng() * 3);
+      for (let i = 0; i < numBranches; i++) {
+        const idx = 2 + Math.floor((i / numBranches) * (steps - 2));
+        const anchor = spine[Math.min(steps, idx)];
         const side = i % 2 === 0 ? -1 : 1;
-        const angle = -Math.PI / 2 + side * (0.55 + rng() * 0.65);
-        drawLimb(bx, by, angle, 56 + rng() * 75, trunkW * 0.34, 3);
+        const baseAng = -Math.PI / 2 + side * (0.42 + rng() * 0.55);
+        drawBranch(anchor.x, anchor.y, baseAng, 58 + rng() * 88, Math.max(2.2, anchor.w * 0.46), branchDepth);
       }
     }
 
-    _buildFarRidgeStrip(color, seed) {
+    // Layer 1: Distant Misty Cloud-Forest Woodland (slender curved silhouettes in soft ash fog)
+    _buildFarMistWoodStrip(color, seed) {
       const c = document.createElement('canvas');
       c.width = this.stripW;
       c.height = this.H;
       const ctx = c.getContext('2d');
       const rng = makeRng(seed);
 
-      // Rolling distant mountain ridge
+      // Soft rolling misty woodland floor ridge (no jagged sawtooth peaks!)
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(0, this.H);
-      for (let x = 0; x <= this.stripW; x += 24) {
+      for (let x = 0; x <= this.stripW; x += 32) {
         const wave =
-          Math.sin((x / this.stripW) * Math.PI * 4) * 34 +
-          Math.sin((x / this.stripW) * Math.PI * 10 + 1.4) * 18;
-        ctx.lineTo(x, this.groundY - 145 + wave);
+          Math.sin((x / this.stripW) * Math.PI * 4) * 26 +
+          Math.sin((x / this.stripW) * Math.PI * 10 + 1.1) * 12;
+        ctx.lineTo(x, this.groundY - 92 + wave);
       }
       ctx.lineTo(this.stripW, this.H);
       ctx.closePath();
       ctx.fill();
 
-      // Dense distant conifer spires wrapping seamlessly across stripW
-      for (let i = 0; i < 72; i++) {
-        const x = rng() * this.stripW;
-        const h = 110 + rng() * 140;
-        const sp = 22 + rng() * 26;
-        const by = this.groundY - 75;
-        this._drawPine(ctx, x, by, h, sp, rng);
-        if (x < 80) this._drawPine(ctx, x + this.stripW, by, h, sp, rng);
-        if (x > this.stripW - 80) this._drawPine(ctx, x - this.stripW, by, h, sp, rng);
+      // Dense grove of slender curving distant trunks reaching up into foggy canopy
+      for (let i = 0; i < 64; i++) {
+        const x = (i / 64) * this.stripW + (rng() - 0.5) * 28;
+        const tw = 4.5 + rng() * 7;
+        const h = 440 + rng() * 240;
+        this._drawCurvedForestTree(ctx, x, this.H + 10, tw, h, color, null, rng, {
+          canopy: true,
+          moss: false,
+          branchDepth: 2
+        });
+        if (x < 180) this._drawCurvedForestTree(ctx, x + this.stripW, this.H + 10, tw, h, color, null, rng, { canopy: true, branchDepth: 2 });
+        if (x > this.stripW - 180) this._drawCurvedForestTree(ctx, x - this.stripW, this.H + 10, tw, h, color, null, rng, { canopy: true, branchDepth: 2 });
       }
 
       return c;
     }
 
-    _buildMidForestStrip(color, seed) {
+    // Layer 2: Mid-Far Tangled Laurel Forest with Undergrowth Bushes & Soft Mossy Canopy
+    _buildMidLaurelForestStrip(color, mossColor, seed) {
       const c = document.createElement('canvas');
       c.width = this.stripW;
       c.height = this.H;
       const ctx = c.getContext('2d');
       const rng = makeRng(seed);
 
-      ctx.fillStyle = color;
-      ctx.strokeStyle = color;
+      // Organic tangled woodland trunks curving across mid-ground
+      for (let i = 0; i < 34; i++) {
+        const x = (i / 34) * this.stripW + (rng() - 0.5) * 44;
+        const tw = 11 + rng() * 14;
+        const h = 520 + rng() * 220;
+        const draw = (tx) => this._drawCurvedForestTree(ctx, tx, this.H + 20, tw, h, color, mossColor, rng, {
+          canopy: true,
+          moss: true,
+          branchDepth: 3,
+          mossHanging: true
+        });
+        draw(x);
+        if (x < 220) draw(x + this.stripW);
+        if (x > this.stripW - 220) draw(x - this.stripW);
+      }
 
-      // Mix of tall dark spruces and crooked dead oaks
+      // Dense low woodland shrubbery & fern silhouettes along the lower forest edge
       for (let i = 0; i < 42; i++) {
-        const x = (i / 42) * this.stripW + (rng() - 0.5) * 38;
-        const isGnarled = rng() > 0.62;
-        if (isGnarled) {
-          const h = 360 + rng() * 195;
-          const tw = 16 + rng() * 14;
-          this._drawGnarledTree(ctx, x, this.H + 20, tw, h, rng, true);
-          if (x < 160) this._drawGnarledTree(ctx, x + this.stripW, this.H + 20, tw, h, rng, true);
-          if (x > this.stripW - 160) this._drawGnarledTree(ctx, x - this.stripW, this.H + 20, tw, h, rng, true);
-        } else {
-          const h = 320 + rng() * 220;
-          const sp = 42 + rng() * 38;
-          this._drawPine(ctx, x, this.H + 20, h, sp, rng);
-          if (x < 110) this._drawPine(ctx, x + this.stripW, this.H + 20, h, sp, rng);
-          if (x > this.stripW - 110) this._drawPine(ctx, x - this.stripW, this.H + 20, h, sp, rng);
-        }
+        const bx = rng() * this.stripW;
+        const by = this.groundY - 6 + rng() * 18;
+        this._drawLeafCluster(ctx, bx, by, 22 + rng() * 28, color, mossColor, rng, 12);
       }
 
-      // Soft lower fog band extending cleanly below road level (no hard cutoff at groundY)
-      const fog = ctx.createLinearGradient(0, this.groundY - 190, 0, this.H);
-      fog.addColorStop(0, 'rgba(24, 38, 52, 0)');
-      fog.addColorStop(0.65, 'rgba(36, 54, 72, 0.34)');
-      fog.addColorStop(1, 'rgba(18, 28, 40, 0.48)');
+      // Soft hazy cloud-forest depth veil
+      const fog = ctx.createLinearGradient(0, this.groundY - 260, 0, this.H);
+      fog.addColorStop(0, 'rgba(38, 44, 40, 0)');
+      fog.addColorStop(0.65, 'rgba(42, 48, 44, 0.34)');
+      fog.addColorStop(1, 'rgba(18, 22, 19, 0.45)');
       ctx.fillStyle = fog;
-      ctx.fillRect(0, this.groundY - 190, this.stripW, this.H - (this.groundY - 190));
+      ctx.fillRect(0, this.groundY - 260, this.stripW, this.H - (this.groundY - 260));
 
       return c;
     }
 
-    _buildNearTrunksStrip(color, seed) {
+    // Layer 3: Near Ancient Twisted Trunks, Mossy Limbs & Overhead Leafy Arch Canopy
+    _buildNearGnarledStrip(color, mossColor, seed) {
       const c = document.createElement('canvas');
       c.width = this.stripW;
       c.height = this.H;
       const ctx = c.getContext('2d');
       const rng = makeRng(seed);
 
-      ctx.fillStyle = color;
-      ctx.strokeStyle = color;
-
-      // Towering dark forest trunks + upper canopy archways
-      const count = 16;
+      const count = 15;
       for (let i = 0; i < count; i++) {
-        const x = (i / count) * this.stripW + (rng() - 0.5) * 75;
-        const tw = 26 + rng() * 30;
-        const h = 560 + rng() * 220;
-        this._drawGnarledTree(ctx, x, this.H + 25, tw, h, rng, true);
-        if (x < 220) this._drawGnarledTree(ctx, x + this.stripW, this.H + 25, tw, h, rng, true);
-        if (x > this.stripW - 220) this._drawGnarledTree(ctx, x - this.stripW, this.H + 25, tw, h, rng, true);
+        const x = (i / count) * this.stripW + (rng() - 0.5) * 85;
+        const tw = 24 + rng() * 26;
+        const h = 580 + rng() * 210;
+        const draw = (tx) => this._drawCurvedForestTree(ctx, tx, this.H + 25, tw, h, color, mossColor, rng, {
+          canopy: true,
+          moss: true,
+          branchDepth: 3,
+          mossHanging: true
+        });
+        draw(x);
+        if (x < 260) draw(x + this.stripW);
+        if (x > this.stripW - 260) draw(x - this.stripW);
       }
 
-      // Dense overhanging gothic canopy silhouette along top of frame
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(this.stripW, 0);
-      for (let x = this.stripW; x >= 0; x -= 32) {
-        const sag = 34 + Math.sin((x / this.stripW) * Math.PI * 8) * 18 + Math.cos((x / this.stripW) * Math.PI * 18) * 14;
-        ctx.lineTo(x, sag);
+      // Organic dappled overhead canopy foliage (replaces any rigid flat top bar!)
+      for (let x = 0; x < this.stripW; x += 44) {
+        const cy = 12 + Math.sin((x / this.stripW) * Math.PI * 10) * 18 + rng() * 24;
+        this._drawLeafCluster(ctx, x, cy, 34 + rng() * 26, color, mossColor, rng, 14);
       }
-      ctx.closePath();
-      ctx.fill();
 
       return c;
     }
 
-    _buildForegroundStrip(color, seed) {
+    // Layer 4: Foreground Lush Woodland Ferns & Occasional Dark Out-of-Focus Tree Trunks
+    _buildForegroundFernsStrip(seed) {
       const c = document.createElement('canvas');
       c.width = this.stripW;
       c.height = this.H;
       const ctx = c.getContext('2d');
       const rng = makeRng(seed);
 
-      ctx.fillStyle = color;
-
-      // Occasional massive foreground passing trunks (subtle frame depth)
-      for (let i = 0; i < 4; i++) {
-        const x = (i / 4) * this.stripW + 180 + rng() * 140;
-        const w = 52 + rng() * 44;
-        ctx.globalAlpha = 0.72;
+      // Subtle dark curving foreground trunks passing quickly for deep forest parallax
+      for (let i = 0; i < 3; i++) {
+        const x = (i / 3) * this.stripW + 220 + rng() * 180;
+        const w = 44 + rng() * 34;
+        const curve = (rng() - 0.5) * 55;
+        ctx.fillStyle = 'rgba(3, 5, 4, 0.78)';
         ctx.beginPath();
-        ctx.moveTo(x - w * 0.6, this.H);
-        ctx.lineTo(x - w * 0.42, 0);
-        ctx.lineTo(x + w * 0.42, 0);
-        ctx.lineTo(x + w * 0.6, this.H);
+        ctx.moveTo(x - w * 0.55, this.H);
+        ctx.quadraticCurveTo(x - w * 0.4 + curve * 0.5, this.H * 0.5, x - w * 0.35 + curve, 0);
+        ctx.lineTo(x + w * 0.35 + curve, 0);
+        ctx.quadraticCurveTo(x + w * 0.4 + curve * 0.5, this.H * 0.5, x + w * 0.55, this.H);
         ctx.closePath();
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
 
-      // Lower foreground silhouette reeds / ferns along bottom edge
-      for (let i = 0; i < 46; i++) {
-        const x = rng() * this.stripW;
-        const blades = 3 + Math.floor(rng() * 4);
-        for (let b = 0; b < blades; b++) {
-          const ang = -Math.PI / 2 + (rng() - 0.5) * 1.1;
-          const len = 34 + rng() * 54;
-          ctx.beginPath();
-          ctx.moveTo(x - 4, this.H + 8);
-          ctx.quadraticCurveTo(
-            x + Math.cos(ang) * len * 0.55,
-            this.H - Math.abs(Math.sin(ang)) * len * 0.6,
-            x + Math.cos(ang) * len,
-            this.H - Math.abs(Math.sin(ang)) * len
-          );
-          ctx.lineTo(x + 4, this.H + 8);
-          ctx.closePath();
-          ctx.fill();
+      // Lush woodland fern clusters along bottom foreground edge (echoing reference's mossy emerald ferns!)
+      for (let i = 0; i < 38; i++) {
+        const fx = rng() * this.stripW;
+        const fronds = 2 + Math.floor(rng() * 3);
+        for (let f = 0; f < fronds; f++) {
+          const ang = -Math.PI * 0.5 + (rng() - 0.5) * 1.45;
+          const len = 46 + rng() * 68;
+          this._drawFernFrond(ctx, fx, this.H + 10, len, ang, '#070e09', '#142718', rng);
         }
       }
 
@@ -360,8 +441,6 @@
 
     updateWeather(dt, cameraX, speed, level, isOverPitFn) {
       const rainStrength = level ? level.rain : 0.25;
-
-      // Update rain streaks
       const activeCount = Math.floor(this.rainDrops.length * Math.min(1, rainStrength + 0.08));
       for (let i = 0; i < activeCount; i++) {
         const d = this.rainDrops[i];
@@ -369,7 +448,6 @@
         d.y += d.speed * dt;
         if (d.y >= this.groundY - 2) {
           const worldX = cameraX + d.x;
-          // Only create road splash ripple if over SOLID ground (diegetic pit cue!)
           if (isOverPitFn && !isOverPitFn(worldX) && Math.random() < 0.36) {
             this.ripples.push({
               worldX,
@@ -382,33 +460,24 @@
           d.y = -20 - Math.random() * 80;
           d.x = Math.random() * (this.W + 260);
         }
-        if (d.x < -40) {
-          d.x += this.W + 240;
-        }
+        if (d.x < -40) d.x += this.W + 240;
       }
 
-      // Update road ripples
       for (let i = this.ripples.length - 1; i >= 0; i--) {
         const r = this.ripples[i];
         r.life += dt;
-        if (r.life >= r.maxLife) {
-          this.ripples.splice(i, 1);
-        }
+        if (r.life >= r.maxLife) this.ripples.splice(i, 1);
       }
 
-      // Update drifting low fog
       for (let i = 0; i < this.fogPuffs.length; i++) {
         const f = this.fogPuffs[i];
         f.x -= (f.speed + speed * 0.12) * dt;
-        if (f.x + f.rx < -120) {
-          f.x = this.W + f.rx + Math.random() * 180;
-        }
+        if (f.x + f.rx < -120) f.x = this.W + f.rx + Math.random() * 180;
       }
 
-      // Background ambient forest spores
       for (let i = 0; i < this.bgSpores.length; i++) {
         const s = this.bgSpores[i];
-        s.phase += dt * 1.6;
+        s.phase += dt * 1.5;
         s.x -= (s.drift + speed * 0.06) * dt;
         if (s.x < -10) s.x = this.W + 10;
       }
@@ -417,91 +486,86 @@
     drawBackdrop(ctx, cameraX, time, level, lightningAlpha) {
       const p = level.palette;
 
-      // Sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, this.groundY);
+      // Near-monochrome smoky ash-forest sky filtering through canopy mist
+      const sky = ctx.createLinearGradient(0, 0, 0, this.H);
       sky.addColorStop(0, p.skyTop);
-      sky.addColorStop(0.55, p.skyMid);
-      sky.addColorStop(1, p.skyLow);
+      sky.addColorStop(0.42, p.skyMid);
+      sky.addColorStop(0.82, p.skyLow);
+      sky.addColorStop(1, '#090b0a');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, this.W, this.H);
 
-      // Lightning sky flash
+      // Lightning sky flash (monochrome silver-white)
       if (lightningAlpha > 0.01) {
-        ctx.fillStyle = `rgba(195, 222, 255, ${lightningAlpha * 0.48})`;
+        ctx.fillStyle = `rgba(220, 228, 224, ${lightningAlpha * 0.44})`;
         ctx.fillRect(0, 0, this.W, this.H);
       }
 
-      // Pale foggy moon (drifts ultra-slowly)
-      const moonX = this.W * 0.74 - (cameraX * 0.004) % 160;
-      const moonY = 128;
-      const moonGlow = ctx.createRadialGradient(moonX, moonY, 16, moonX, moonY, 240);
-      moonGlow.addColorStop(0, 'rgba(220, 234, 248, 0.24)');
-      moonGlow.addColorStop(0.35, 'rgba(155, 185, 215, 0.09)');
-      moonGlow.addColorStop(1, 'rgba(20, 32, 48, 0)');
-      ctx.fillStyle = moonGlow;
+      // Soft hazy canopy daylight/moonlight gap (diffused pale silver-grey cloud glow, like reference top-center!)
+      const gapX = this.W * 0.62 - (cameraX * 0.005) % 180;
+      const gapY = 74;
+      const gapGlow = ctx.createRadialGradient(gapX, gapY, 18, gapX, gapY, 340);
+      gapGlow.addColorStop(0, 'rgba(218, 226, 220, 0.30)');
+      gapGlow.addColorStop(0.45, 'rgba(150, 162, 154, 0.12)');
+      gapGlow.addColorStop(1, 'rgba(25, 30, 27, 0)');
+      ctx.fillStyle = gapGlow;
       ctx.beginPath();
-      ctx.arc(moonX, moonY, 240, 0, Math.PI * 2);
+      ctx.arc(gapX, gapY, 340, 0, Math.PI * 2);
       ctx.fill();
 
-      // Moon disc
-      ctx.fillStyle = p.moon;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      // Diagonal crepuscular moonlight shafts filtering through canopy
+      // Diffused diagonal mist shafts filtering softly between curved trunks
       ctx.save();
-      const shaftOffset = (cameraX * 0.08) % 420;
+      const shaftOffset = (cameraX * 0.07) % 440;
       for (let i = -1; i < 4; i++) {
-        const sx = i * 420 - shaftOffset + 220;
-        const grad = ctx.createLinearGradient(sx, 0, sx - 160, this.groundY);
-        grad.addColorStop(0, 'rgba(185, 212, 238, 0.065)');
-        grad.addColorStop(0.7, 'rgba(150, 180, 210, 0.025)');
-        grad.addColorStop(1, 'rgba(150, 180, 210, 0)');
+        const sx = i * 440 - shaftOffset + 210;
+        const grad = ctx.createLinearGradient(sx, 0, sx - 130, this.groundY);
+        grad.addColorStop(0, 'rgba(205, 214, 208, 0.075)');
+        grad.addColorStop(0.65, 'rgba(165, 176, 168, 0.03)');
+        grad.addColorStop(1, 'rgba(140, 150, 144, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(sx, 0);
-        ctx.lineTo(sx + 88, 0);
-        ctx.lineTo(sx - 110, this.groundY);
-        ctx.lineTo(sx - 230, this.groundY);
+        ctx.lineTo(sx + 92, 0);
+        ctx.lineTo(sx - 95, this.groundY);
+        ctx.lineTo(sx - 215, this.groundY);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
 
-      // Parallax forest layers
-      this._drawTiled(ctx, this.layers.far, cameraX * 0.12);
+      // Layer 1: Distant misty crooked woodland
+      this._drawTiled(ctx, this.layers.far, cameraX * 0.14);
 
-      // Subtle mid-distance volumetric fog veil (extends past groundY so ravines stay misty)
-      const midFog = ctx.createLinearGradient(0, this.groundY - 220, 0, this.H);
-      midFog.addColorStop(0, 'rgba(28, 42, 56, 0)');
-      midFog.addColorStop(0.62, `rgba(42, 62, 82, ${0.28 * level.fogDensity})`);
-      midFog.addColorStop(1, `rgba(22, 34, 48, ${0.38 * level.fogDensity})`);
+      // Dense monochrome cloud-forest mist band between far & mid layers
+      const midFog = ctx.createLinearGradient(0, this.groundY - 290, 0, this.H);
+      midFog.addColorStop(0, 'rgba(42, 48, 44, 0)');
+      midFog.addColorStop(0.55, `rgba(68, 76, 70, ${0.28 * level.fogDensity})`);
+      midFog.addColorStop(1, `rgba(24, 28, 25, ${0.42 * level.fogDensity})`);
       ctx.fillStyle = midFog;
-      ctx.fillRect(0, this.groundY - 220, this.W, this.H - (this.groundY - 220));
+      ctx.fillRect(0, this.groundY - 290, this.W, this.H - (this.groundY - 290));
 
-      this._drawTiled(ctx, this.layers.mid, cameraX * 0.28);
+      // Layer 2: Mid-far laurel forest
+      this._drawTiled(ctx, this.layers.mid, cameraX * 0.30);
 
-      // Drifting ambient forest dust / spores
+      // Subtle floating forest dust / pollen motes
       for (let i = 0; i < this.bgSpores.length; i++) {
         const s = this.bgSpores[i];
-        const a = 0.08 + 0.09 * Math.sin(s.phase);
-        ctx.fillStyle = `rgba(185, 212, 235, ${a})`;
+        const a = 0.06 + 0.08 * Math.sin(s.phase);
+        ctx.fillStyle = `rgba(195, 204, 196, ${a})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y + Math.sin(s.phase * 0.8) * 6, s.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      this._drawTiled(ctx, this.layers.near, cameraX * 0.55);
+      // Layer 3: Near ancient gnarled mossy trunks & leafy canopy
+      this._drawTiled(ctx, this.layers.near, cameraX * 0.58);
 
-      // Drifting low fog banks
+      // Drifting low grey-sage woodland fog banks
       for (let i = 0; i < this.fogPuffs.length; i++) {
         const f = this.fogPuffs[i];
-        const fg = ctx.createRadialGradient(f.x, f.y, 10, f.x, f.y, f.rx);
-        fg.addColorStop(0, `rgba(120, 152, 180, ${f.alpha * level.fogDensity})`);
-        fg.addColorStop(1, 'rgba(20, 30, 42, 0)');
+        const fg = ctx.createRadialGradient(f.x, f.y, 12, f.x, f.y, f.rx);
+        fg.addColorStop(0, `rgba(138, 148, 140, ${f.alpha * level.fogDensity})`);
+        fg.addColorStop(1, 'rgba(26, 30, 27, 0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
         ctx.ellipse(f.x, f.y, f.rx, f.ry, 0, 0, Math.PI * 2);
@@ -518,47 +582,42 @@
       let cur = -400;
       for (let i = 0; i < level.pits.length; i++) {
         const p = level.pits[i];
-        if (p.x > cur) {
-          segments.push({ start: cur, end: p.x });
-        }
+        if (p.x > cur) segments.push({ start: cur, end: p.x });
         cur = Math.max(cur, p.x + p.w);
       }
       segments.push({ start: cur, end: level.length + 1400 });
 
-      // 2. Deep misty ravine chasms (pale moonlit fog inside pit contrasts starkly with pitch-black cliffs!)
+      // 2. Deep misty ravine chasms (smoky near-monochrome ash-mist opening starkly between earthy black cliffs!)
       for (let i = 0; i < level.pits.length; i++) {
         const p = level.pits[i];
         if (p.x + p.w < viewLeft || p.x > viewRight) continue;
         const sx = p.x - cameraX;
 
-        // Soft luminous indigo-slate ravine fog rising from below so the gap reads immediately as open void
         const chasmFog = ctx.createLinearGradient(0, this.groundY - 6, 0, this.H);
-        chasmFog.addColorStop(0, 'rgba(66, 94, 124, 0.36)');
-        chasmFog.addColorStop(0.28, 'rgba(46, 68, 92, 0.56)');
-        chasmFog.addColorStop(0.72, 'rgba(20, 32, 46, 0.84)');
-        chasmFog.addColorStop(1, 'rgba(6, 10, 16, 0.96)');
+        chasmFog.addColorStop(0, 'rgba(92, 102, 95, 0.36)');
+        chasmFog.addColorStop(0.28, 'rgba(62, 70, 65, 0.56)');
+        chasmFog.addColorStop(0.72, 'rgba(22, 26, 24, 0.86)');
+        chasmFog.addColorStop(1, 'rgba(6, 8, 7, 0.97)');
         ctx.fillStyle = chasmFog;
         ctx.fillRect(sx, this.groundY - 4, p.w, this.H - this.groundY + 8);
 
-        // Subtle vertical depth rays inside the ravine
         const innerGlow = ctx.createLinearGradient(sx, 0, sx + p.w, 0);
-        innerGlow.addColorStop(0, 'rgba(2, 4, 8, 0.65)');
-        innerGlow.addColorStop(0.18, 'rgba(95, 130, 166, 0.14)');
-        innerGlow.addColorStop(0.5, 'rgba(115, 152, 188, 0.22)');
-        innerGlow.addColorStop(0.82, 'rgba(95, 130, 166, 0.14)');
-        innerGlow.addColorStop(1, 'rgba(2, 4, 8, 0.65)');
+        innerGlow.addColorStop(0, 'rgba(3, 5, 4, 0.68)');
+        innerGlow.addColorStop(0.2, 'rgba(130, 142, 134, 0.14)');
+        innerGlow.addColorStop(0.5, 'rgba(154, 166, 158, 0.22)');
+        innerGlow.addColorStop(0.8, 'rgba(130, 142, 134, 0.14)');
+        innerGlow.addColorStop(1, 'rgba(3, 5, 4, 0.68)');
         ctx.fillStyle = innerGlow;
         ctx.fillRect(sx, this.groundY, p.w, this.H - this.groundY);
 
-        // Rising misty updrafts curling out of the pit
         for (let w = 0; w < 4; w++) {
           const frac = (time * 0.42 + w * 0.25 + i * 0.19) % 1;
           const wx = sx + p.w * (0.16 + w * 0.22) + Math.sin(time * 2.2 + w * 1.4) * 12;
           const wy = this.H - 12 - frac * (this.H - this.groundY + 55);
-          const alpha = Math.sin(frac * Math.PI) * 0.26;
+          const alpha = Math.sin(frac * Math.PI) * 0.24;
           const mg = ctx.createRadialGradient(wx, wy, 4, wx, wy, 42);
-          mg.addColorStop(0, `rgba(175, 208, 238, ${alpha})`);
-          mg.addColorStop(1, 'rgba(145, 175, 204, 0)');
+          mg.addColorStop(0, `rgba(190, 200, 192, ${alpha})`);
+          mg.addColorStop(1, 'rgba(150, 160, 152, 0)');
           ctx.fillStyle = mg;
           ctx.beginPath();
           ctx.arc(wx, wy, 42, 0, Math.PI * 2);
@@ -566,7 +625,7 @@
         }
       }
 
-      // 3. Draw solid ground segments with sheer jagged cliff faces, roots & grass tufts
+      // 3. Earthy textured forest trail segments (organic mossy soil, fallen leaf specks, curved fern tufts & roots)
       for (let i = 0; i < segments.length; i++) {
         const seg = segments[i];
         if (seg.end < viewLeft || seg.start > viewRight) continue;
@@ -575,29 +634,32 @@
         const hasLeftCliff = seg.start > -300 && seg.start >= viewLeft - 20;
         const hasRightCliff = seg.end < level.length + 1000 && seg.end <= viewRight + 20;
 
-        // Main silhouette ground mass with craggy cliff walls
-        ctx.fillStyle = '#020407';
+        // Rich dark earthy soil mass
+        const earthG = ctx.createLinearGradient(0, this.groundY, 0, this.H);
+        earthG.addColorStop(0, '#0a0b09');
+        earthG.addColorStop(0.22, '#050605');
+        earthG.addColorStop(1, '#020302');
+        ctx.fillStyle = earthG;
         ctx.beginPath();
         if (hasLeftCliff) {
-          ctx.moveTo(x1 - 10, this.H + 4);
-          ctx.lineTo(x1 - 6, this.groundY + 92);
-          ctx.lineTo(x1 - 2, this.groundY + 42);
+          ctx.moveTo(x1 - 11, this.H + 4);
+          ctx.lineTo(x1 - 7, this.groundY + 90);
+          ctx.lineTo(x1 - 2, this.groundY + 40);
           ctx.lineTo(x1, this.groundY);
         } else {
           ctx.moveTo(x1, this.H + 4);
           ctx.lineTo(x1, this.groundY);
         }
-        // Subtle uneven forest floor contour
-        const step = 36;
+        const step = 28;
         for (let x = x1; x <= x2; x += step) {
           const wx = x + cameraX;
-          const bump = Math.sin(wx * 0.025) * 2.2 + Math.cos(wx * 0.07) * 1.2;
+          const bump = Math.sin(wx * 0.028) * 2.6 + Math.cos(wx * 0.075) * 1.4;
           ctx.lineTo(x, this.groundY + bump);
         }
         ctx.lineTo(x2, this.groundY);
         if (hasRightCliff) {
-          ctx.lineTo(x2 + 2, this.groundY + 44);
-          ctx.lineTo(x2 + 7, this.groundY + 95);
+          ctx.lineTo(x2 + 2, this.groundY + 42);
+          ctx.lineTo(x2 + 8, this.groundY + 94);
           ctx.lineTo(x2 + 12, this.H + 4);
         } else {
           ctx.lineTo(x2, this.H + 4);
@@ -605,25 +667,44 @@
         ctx.closePath();
         ctx.fill();
 
-        // Crisp moonlit wet road rim + 90-degree cliff drop-off edge highlight!
-        ctx.strokeStyle = 'rgba(165, 202, 236, 0.36)';
-        ctx.lineWidth = 2;
+        // Subtle damp moss & earthy trail contour highlight (soft silver-sage, turning sharply down cliff walls!)
+        ctx.strokeStyle = 'rgba(155, 168, 158, 0.30)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         if (hasLeftCliff) {
           ctx.moveTo(x1 - 7, this.H);
-          ctx.lineTo(x1 - 2, this.groundY + 42);
+          ctx.lineTo(x1 - 2, this.groundY + 40);
           ctx.lineTo(x1, this.groundY + 1);
         } else {
           ctx.moveTo(x1, this.groundY + 1);
         }
+        for (let x = x1; x <= x2; x += step) {
+          const wx = x + cameraX;
+          const bump = Math.sin(wx * 0.028) * 2.6 + Math.cos(wx * 0.075) * 1.4;
+          ctx.lineTo(x, this.groundY + bump + 1);
+        }
         ctx.lineTo(x2, this.groundY + 1);
         if (hasRightCliff) {
-          ctx.lineTo(x2 + 2, this.groundY + 44);
+          ctx.lineTo(x2 + 2, this.groundY + 42);
           ctx.lineTo(x2 + 8, this.H);
         }
         ctx.stroke();
 
-        // Wet ground lantern reflection strictly clipped to THIS solid segment (never bleeds over pits!)
+        // Earthy scattered fallen-leaf litter flecks & tiny damp moss patches along trail surface (reference detail!)
+        const firstFleck = Math.ceil(Math.max(seg.start, viewLeft) / 22) * 22;
+        for (let lx = firstFleck; lx < Math.min(seg.end - 8, viewRight); lx += 22) {
+          const sx = lx - cameraX;
+          const h1 = Math.abs(Math.sin(lx * 0.37));
+          const h2 = Math.abs(Math.cos(lx * 0.71));
+          const ly = this.groundY + 4 + h1 * 18;
+          // Muted earthy umber leaf speck or damp dark moss tuft
+          ctx.fillStyle = h2 > 0.45 ? 'rgba(54, 40, 26, 0.48)' : 'rgba(26, 44, 30, 0.46)';
+          ctx.beginPath();
+          ctx.ellipse(sx, ly, 2.5 + h1 * 3.5, 1.1 + h2 * 0.9, (h1 - 0.5) * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Warm lantern reflection strictly clipped to THIS solid trail segment
         if (playerLightScreenPos && playerLightScreenPos.lightPct > 0.05) {
           const rLeft = Math.max(x1, playerLightScreenPos.x - 180);
           const rRight = Math.min(x2, playerLightScreenPos.x + 180);
@@ -636,38 +717,36 @@
               this.groundY + 6,
               140 * playerLightScreenPos.lightPct + 35
             );
-            refl.addColorStop(0, `rgba(247, 198, 104, ${0.26 * playerLightScreenPos.lightPct})`);
+            refl.addColorStop(0, `rgba(247, 198, 104, ${0.24 * playerLightScreenPos.lightPct})`);
             refl.addColorStop(1, 'rgba(247, 198, 104, 0)');
             ctx.fillStyle = refl;
             ctx.fillRect(rLeft, this.groundY, rRight - rLeft, 20);
           }
         }
 
-        // Exposed gnarled roots + broken weathered cliff-edge marker stub
+        // Exposed gnarled roots & weathered mossy timber post at cliff ledges
         const drawCliffDetails = (edgeWorldX, dir) => {
           if (edgeWorldX < viewLeft || edgeWorldX > viewRight) return;
           const ex = edgeWorldX - cameraX;
 
-          // Snapped timber guardrail post leaning slightly toward the chasm
-          ctx.strokeStyle = '#030508';
+          ctx.strokeStyle = '#070807';
           ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.moveTo(ex - dir * 10, this.groundY + 3);
-          ctx.lineTo(ex - dir * 5, this.groundY - 22);
+          ctx.lineTo(ex - dir * 5, this.groundY - 21);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(175, 208, 238, 0.28)';
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(155, 168, 158, 0.25)';
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(ex - dir * 10 + dir * 2, this.groundY + 1);
-          ctx.lineTo(ex - dir * 5 + dir * 2, this.groundY - 22);
+          ctx.lineTo(ex - dir * 5 + dir * 2, this.groundY - 21);
           ctx.stroke();
 
-          // Dangling roots overhanging the sheer cliff drop
-          ctx.strokeStyle = '#020407';
+          ctx.strokeStyle = '#050605';
           ctx.lineWidth = 3;
-          for (let r = 0; r < 3; r++) {
-            const ry = this.groundY + 10 + r * 16;
-            const rLen = 14 + ((edgeWorldX * 7 + r * 13) % 18);
+          for (let r = 0; r < 4; r++) {
+            const ry = this.groundY + 8 + r * 14;
+            const rLen = 14 + ((edgeWorldX * 7 + r * 13) % 20);
             ctx.beginPath();
             ctx.moveTo(ex, ry);
             ctx.quadraticCurveTo(ex + dir * rLen * 0.65, ry + 7, ex + dir * rLen, ry + 20);
@@ -677,48 +756,54 @@
         if (hasLeftCliff) drawCliffDetails(seg.start, -1);
         if (hasRightCliff) drawCliffDetails(seg.end, 1);
 
-        // Grass blades along segment
-        const firstTuft = Math.ceil(Math.max(seg.start, viewLeft) / 48) * 48;
-        ctx.strokeStyle = '#020407';
-        ctx.lineWidth = 2;
-        for (let gx = firstTuft; gx < Math.min(seg.end - 8, viewRight); gx += 48) {
+        // Organic miniature woodland ferns & mossy ground tufts along the trail (replaces stiff grass spikes!)
+        const firstTuft = Math.ceil(Math.max(seg.start, viewLeft) / 68) * 68;
+        for (let gx = firstTuft; gx < Math.min(seg.end - 12, viewRight); gx += 68) {
           const sx = gx - cameraX;
-          const lean = Math.sin(time * 2.6 + gx * 0.03) * 4;
-          const h = 7 + Math.abs(Math.sin(gx * 0.13)) * 10;
+          const sway = Math.sin(time * 2.1 + gx * 0.025) * 2.6;
+          const h = 9 + Math.abs(Math.sin(gx * 0.17)) * 10;
+          // Curved arched fern shoots in deep muted moss-obsidian
+          ctx.strokeStyle = '#111d14';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(sx, this.groundY + 2);
-          ctx.quadraticCurveTo(sx + lean * 0.5, this.groundY - h * 0.6, sx + lean, this.groundY - h);
-          ctx.moveTo(sx + 5, this.groundY + 2);
-          ctx.quadraticCurveTo(sx + 7 + lean * 0.5, this.groundY - h * 0.5, sx + 9 + lean, this.groundY - h * 0.85);
+          ctx.moveTo(sx, this.groundY + 3);
+          ctx.quadraticCurveTo(sx - 6 + sway, this.groundY - h * 0.75, sx - 12 + sway, this.groundY - h * 0.45);
+          ctx.moveTo(sx + 3, this.groundY + 3);
+          ctx.quadraticCurveTo(sx + 8 + sway, this.groundY - h * 0.85, sx + 15 + sway, this.groundY - h * 0.55);
           ctx.stroke();
+          // Tiny leaf buds along arched shoots
+          ctx.fillStyle = '#16261a';
+          ctx.beginPath();
+          ctx.ellipse(sx - 6 + sway * 0.6, this.groundY - h * 0.58, 3.2, 1.5, -0.4, 0, Math.PI * 2);
+          ctx.ellipse(sx + 8 + sway * 0.6, this.groundY - h * 0.68, 3.4, 1.5, 0.4, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
-      // 5. Roadside dim shrine lanterns (checkpoints / landmarks)
+      // 4. Roadside dim shrine lanterns
       for (let i = 0; i < level.shrines.length; i++) {
         const sh = level.shrines[i];
         if (sh.x < viewLeft || sh.x > viewRight) continue;
-        this._drawShrineLantern(ctx, sh.x - cameraX, this.groundY, time, false);
+        this._drawShrineLantern(ctx, sh.x - cameraX, this.groundY, time);
       }
 
-      // 6. Finish Watchtower Beacon
+      // 5. Finish Watchtower Beacon
       if (level.length > viewLeft - 220 && level.length < viewRight + 220) {
         this._drawFinishBeacon(ctx, level.length - cameraX, this.groundY, time);
       }
 
-      // 7. Elevated Platforms / Bridges / Crumbling Planks
+      // 6. Elevated Platforms / Mossy Timber Bridges / Crumbling Planks
       for (let i = 0; i < runtimePlatforms.length; i++) {
         const pl = runtimePlatforms[i];
         if (pl.fallen || pl.x + pl.w < viewLeft || pl.x > viewRight) continue;
         const sx = pl.x - cameraX + (pl.shake > 0 ? (Math.random() - 0.5) * 4 : 0);
         const sy = pl.y + pl.dropY;
 
-        // Support timber silhouette struts (for non-crumbling bridges; pilings plunge into chasm if over a pit)
         if (!pl.crumbling) {
           const legOverPit = (wx) => level.pits.some((pt) => wx > pt.x && wx < pt.x + pt.w);
           const leftBottom = legOverPit(pl.x + 12) ? this.H + 10 : this.groundY + 6;
           const rightBottom = legOverPit(pl.x + pl.w - 12) ? this.H + 10 : this.groundY + 6;
-          ctx.strokeStyle = '#030508';
+          ctx.strokeStyle = '#060706';
           ctx.lineWidth = 7;
           ctx.beginPath();
           ctx.moveTo(sx + 18, sy + pl.h);
@@ -727,7 +812,6 @@
           ctx.lineTo(sx + pl.w - 6, rightBottom);
           ctx.stroke();
 
-          // Cross-bracing
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.moveTo(sx + 18, sy + pl.h + 12);
@@ -737,16 +821,15 @@
           ctx.stroke();
         }
 
-        // Plank deck silhouette
-        ctx.fillStyle = '#030508';
+        ctx.fillStyle = '#060706';
         ctx.beginPath();
         ctx.roundRect(sx, sy, pl.w, pl.h, 3);
         ctx.fill();
 
-        // Top moonlight edge & plank seams (crumbling planks look fractured/rickety)
+        // Subtle mossy weathered plank edge
         ctx.strokeStyle = pl.crumbling
-          ? 'rgba(215, 168, 108, 0.36)'
-          : 'rgba(160, 190, 220, 0.25)';
+          ? 'rgba(195, 162, 110, 0.34)'
+          : 'rgba(148, 165, 152, 0.28)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(sx + 2, sy + 1);
@@ -754,7 +837,7 @@
         ctx.stroke();
 
         if (pl.crumbling) {
-          ctx.strokeStyle = '#151c26';
+          ctx.strokeStyle = '#181c19';
           ctx.lineWidth = 1.5;
           for (let px = sx + 28; px < sx + pl.w - 16; px += 34) {
             ctx.beginPath();
@@ -765,7 +848,7 @@
         }
       }
 
-      // 8. Obstacles (fallen logs, gothic iron fences, breakable thorny briars)
+      // 7. Obstacles (mossy fallen logs, weathered iron fences, breakable thorny briars)
       for (let i = 0; i < runtimeObstacles.length; i++) {
         const ob = runtimeObstacles[i];
         if (ob.broken || ob.x + ob.w < viewLeft || ob.x > viewRight) continue;
@@ -783,66 +866,68 @@
     }
 
     _drawLogObstacle(ctx, x, y, w, h) {
-      ctx.fillStyle = '#030508';
+      // Mossy gnarled fallen ancient log
+      ctx.fillStyle = '#050605';
       ctx.beginPath();
       ctx.ellipse(x + w * 0.5, y + h * 0.58, w * 0.54, h * 0.46, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Snapped branch stubs
-      ctx.strokeStyle = '#030508';
+      // Snapped curved branch stubs
+      ctx.strokeStyle = '#050605';
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x + w * 0.3, y + h * 0.3);
-      ctx.lineTo(x + w * 0.12, y - 8);
+      ctx.quadraticCurveTo(x + w * 0.18, y + 4, x + w * 0.1, y - 9);
       ctx.moveTo(x + w * 0.72, y + h * 0.35);
-      ctx.lineTo(x + w * 0.92, y + 4);
+      ctx.quadraticCurveTo(x + w * 0.85, y + 10, x + w * 0.94, y + 3);
       ctx.stroke();
 
-      // Subtle moon rim highlight
-      ctx.strokeStyle = 'rgba(155, 185, 215, 0.24)';
-      ctx.lineWidth = 1.4;
+      // Damp muted forest-moss patch crowning the top of the log!
+      ctx.strokeStyle = 'rgba(48, 76, 52, 0.55)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.arc(x + w * 0.5, y + h * 0.56, w * 0.48, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(x + w * 0.5, y + h * 0.56, w * 0.46, Math.PI * 1.18, Math.PI * 1.82);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(155, 168, 158, 0.22)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, y + h * 0.56, w * 0.48, Math.PI * 1.18, Math.PI * 1.82);
       ctx.stroke();
     }
 
     _drawFenceObstacle(ctx, x, y, w, h) {
-      ctx.fillStyle = '#030508';
-      ctx.strokeStyle = '#030508';
+      ctx.fillStyle = '#050605';
+      ctx.strokeStyle = '#050605';
 
-      // Wrought-iron gothic spikes
       const bars = 4;
       for (let i = 0; i < bars; i++) {
         const bx = x + 4 + (i / (bars - 1)) * (w - 8);
         ctx.fillRect(bx - 2.5, y + 10, 5, h - 10);
-        // Spear tip
         ctx.beginPath();
         ctx.moveTo(bx, y - 3);
-        ctx.lineTo(bx + 5.5, y + 12);
-        ctx.lineTo(bx - 5.5, y + 12);
+        ctx.lineTo(bx + 5.2, y + 12);
+        ctx.lineTo(bx - 5.2, y + 12);
         ctx.closePath();
         ctx.fill();
       }
-      // Crossbars
       ctx.fillRect(x, y + 20, w, 5);
       ctx.fillRect(x, y + h - 16, w, 5);
 
-      // Faint metallic glint on spear tips
-      ctx.strokeStyle = 'rgba(180, 210, 240, 0.28)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(165, 175, 168, 0.26)';
+      ctx.lineWidth = 1.1;
       for (let i = 0; i < bars; i++) {
         const bx = x + 4 + (i / (bars - 1)) * (w - 8);
         ctx.beginPath();
         ctx.moveTo(bx, y - 2);
-        ctx.lineTo(bx + 3.5, y + 10);
+        ctx.lineTo(bx + 3.2, y + 10);
         ctx.stroke();
       }
     }
 
     _drawBriarObstacle(ctx, x, y, w, h, time) {
-      // Tangled thorny bramble thicket (shatterable via Flash-Dash)
-      ctx.strokeStyle = '#030508';
+      ctx.strokeStyle = '#050605';
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       for (let i = 0; i < 6; i++) {
@@ -858,9 +943,9 @@
         ctx.stroke();
       }
 
-      // Faint brittle amber-dry highlights hinting it can be dashed through
-      ctx.strokeStyle = 'rgba(235, 175, 92, 0.34)';
-      ctx.lineWidth = 1.3;
+      // Faint brittle amber-dry thorn highlights hinting Flash-Dash shatterability
+      ctx.strokeStyle = 'rgba(225, 168, 86, 0.34)';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(x + 8, y + h * 0.72);
       ctx.quadraticCurveTo(x + w * 0.5, y + 10, x + w - 6, y + h * 0.45);
@@ -869,8 +954,7 @@
 
     _drawShrineLantern(ctx, sx, groundY, time) {
       const sway = Math.sin(time * 2.2 + sx * 0.01) * 3;
-      // Crooked wrought-iron lamp post
-      ctx.strokeStyle = '#04060a';
+      ctx.strokeStyle = '#050605';
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(sx, groundY + 4);
@@ -878,24 +962,20 @@
       ctx.quadraticCurveTo(sx, groundY - 148, sx + 22, groundY - 144);
       ctx.stroke();
 
-      // Hanging lantern housing
       const lx = sx + 22 + sway;
       const ly = groundY - 124;
-      ctx.fillStyle = '#04060a';
+      ctx.fillStyle = '#050605';
       ctx.fillRect(lx - 6, ly - 10, 12, 18);
 
-      // Warm amber core
       const flicker = 0.84 + Math.sin(time * 11 + sx) * 0.12;
       ctx.fillStyle = `rgba(255, 214, 128, ${flicker})`;
       ctx.fillRect(lx - 3.5, ly - 6, 7, 11);
     }
 
     _drawFinishBeacon(ctx, sx, groundY, time) {
-      // Towering Noir Forest Watchtower / Grand Lantern Beacon
-      ctx.fillStyle = '#030508';
-      ctx.strokeStyle = '#030508';
+      ctx.fillStyle = '#040504';
+      ctx.strokeStyle = '#040504';
 
-      // Tall tapered tower base
       ctx.beginPath();
       ctx.moveTo(sx - 34, groundY + 6);
       ctx.lineTo(sx - 18, groundY - 240);
@@ -904,7 +984,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Lantern gallery roof
       ctx.beginPath();
       ctx.moveTo(sx - 36, groundY - 240);
       ctx.lineTo(sx + 36, groundY - 240);
@@ -913,7 +992,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Pointed gothic spire roof
       ctx.beginPath();
       ctx.moveTo(sx - 30, groundY - 294);
       ctx.lineTo(sx, groundY - 345);
@@ -921,13 +999,11 @@
       ctx.closePath();
       ctx.fill();
 
-      // Glowing beacon chamber
       const pulse = 0.9 + Math.sin(time * 5.2) * 0.1;
       ctx.fillStyle = `rgba(255, 224, 145, ${pulse})`;
       ctx.fillRect(sx - 16, groundY - 294, 32, 42);
 
-      // Iron mullions
-      ctx.fillStyle = '#030508';
+      ctx.fillStyle = '#040504';
       ctx.fillRect(sx - 2, groundY - 294, 4, 42);
       ctx.fillRect(sx - 16, groundY - 275, 32, 3);
     }
@@ -936,9 +1012,8 @@
       const rainStrength = level ? level.rain : 0.25;
       const activeCount = Math.floor(this.rainDrops.length * Math.min(1, rainStrength + 0.08));
 
-      // Slanted rain streaks
-      ctx.strokeStyle = 'rgba(185, 210, 236, 0.28)';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(188, 198, 190, 0.25)';
+      ctx.lineWidth = 1.05;
       ctx.beginPath();
       for (let i = 0; i < activeCount; i++) {
         const d = this.rainDrops[i];
@@ -947,15 +1022,14 @@
       }
       ctx.stroke();
 
-      // Ground splash ripples (vital visual tell: stops cleanly at chasm edges!)
       for (let i = 0; i < this.ripples.length; i++) {
         const r = this.ripples[i];
         const sx = r.worldX - cameraX;
         if (sx < -20 || sx > this.W + 20) continue;
         const t = r.life / r.maxLife;
         const rad = r.maxR * t;
-        const alpha = (1 - t) * 0.42;
-        ctx.strokeStyle = `rgba(195, 220, 245, ${alpha})`;
+        const alpha = (1 - t) * 0.4;
+        ctx.strokeStyle = `rgba(195, 205, 198, ${alpha})`;
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.ellipse(sx, r.y, rad, rad * 0.28, 0, 0, Math.PI * 2);
@@ -964,14 +1038,14 @@
     }
 
     drawForegroundFraming(ctx, cameraX) {
-      this._drawTiled(ctx, this.layers.fore, cameraX * 1.28);
+      this._drawTiled(ctx, this.layers.fore, cameraX * 1.25);
     }
 
     drawFilmGrain(ctx) {
       const ox = -Math.floor(Math.random() * 64);
       const oy = -Math.floor(Math.random() * 64);
       ctx.save();
-      ctx.globalAlpha = 0.26;
+      ctx.globalAlpha = 0.28;
       const pat = ctx.createPattern(this.grainCanvas, 'repeat');
       ctx.fillStyle = pat;
       ctx.translate(ox, oy);
