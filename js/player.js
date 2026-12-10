@@ -93,8 +93,15 @@
       this.netAnimDuration = 0.44;
       this.netCooldown = 0;
       this.netSlowTimer = 0;
-      this.prevPoleAngle = -0.42;
-      this.bagLag = 0;
+
+      // Real 2D gravity + wind + inertia physics for the hanging silk net bag (relative to player origin)
+      this.netHoopPrevX = 40;
+      this.netHoopPrevY = -62;
+      this.bagTipX = 32;
+      this.bagTipY = -46;
+      this.bagVelX = 0;
+      this.bagVelY = 0;
+      this.lastDt = 0.016;
 
       // Flash-Dash state
       this.dashTimer = 0;
@@ -192,6 +199,7 @@
     }
 
     update(dt, baseSpeed, audio, isOverPitFn, platforms, onStepDust) {
+      this.lastDt = dt;
       if (!this.alive) {
         if (this.fallingInPit) {
           this.vy += 1750 * dt;
@@ -1002,12 +1010,6 @@
         }
       }
 
-      // Compute smooth velocity-driven silk bag lag (never snaps on state change!)
-      const poleVel = poleAngle - this.prevPoleAngle;
-      this.prevPoleAngle = poleAngle;
-      const targetLag = Math.max(-1.0, Math.min(1.0, poleVel * 6.5));
-      this.bagLag += (targetLag - this.bagLag) * 0.28;
-
       const fElbX = shX + 1.4 + Math.sin(fUpperA) * 13.5;
       const fElbY = shY + 2.0 + Math.cos(fUpperA) * 13.5;
       const fHandX = fElbX + Math.sin(fForeA) * 12.5;
@@ -1021,25 +1023,25 @@
         const trailSpan = 0.95 * Math.min(1, sweepProgress * 1.8);
         const startAng = poleAngle - trailSpan;
         const endAng = poleAngle;
-        const smearAlpha = activeSweepAlpha * 0.56;
+        const smearAlpha = activeSweepAlpha * 0.52;
 
-        const smearGrad = ctx.createRadialGradient(arcOriginX, arcOriginY, 16, arcOriginX, arcOriginY, 44);
+        const smearGrad = ctx.createRadialGradient(arcOriginX, arcOriginY, 18, arcOriginX, arcOriginY, 45);
         smearGrad.addColorStop(0, 'rgba(255, 235, 175, 0)');
-        smearGrad.addColorStop(0.58, `rgba(255, 224, 140, ${smearAlpha * 0.42})`);
+        smearGrad.addColorStop(0.58, `rgba(255, 224, 140, ${smearAlpha * 0.4})`);
         smearGrad.addColorStop(0.9, `rgba(255, 248, 220, ${smearAlpha})`);
         smearGrad.addColorStop(1, 'rgba(255, 248, 220, 0)');
 
         ctx.fillStyle = smearGrad;
         ctx.beginPath();
         ctx.moveTo(arcOriginX, arcOriginY);
-        ctx.arc(arcOriginX, arcOriginY, 44, startAng, endAng);
+        ctx.arc(arcOriginX, arcOriginY, 45, startAng, endAng);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = `rgba(255, 246, 210, ${smearAlpha * 0.85})`;
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = `rgba(255, 246, 210, ${smearAlpha * 0.82})`;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(arcOriginX, arcOriginY, 37, startAng + 0.1, endAng);
+        ctx.arc(arcOriginX, arcOriginY, 39, startAng + 0.1, endAng);
         ctx.stroke();
         ctx.restore();
       }
@@ -1058,15 +1060,52 @@
       ctx.lineTo(cuffX + 1.4, cuffY + 1.1);
       ctx.stroke();
 
-      // Realistic One-Handed Antique Forest Firefly Net (human-scaled!)
-      const poleLen = 30;
+      // Realistic One-Handed Antique Forest Firefly Net (with true gravity + wind hanging bag!)
+      const poleLen = 26;
+      const hoopLen = 14.5;
       const pCos = Math.cos(poleAngle);
       const pSin = Math.sin(poleAngle);
       const buttX = fHandX - pCos * 7.5;
       const buttY = fHandY - pSin * 7.5;
-      const rimX = fHandX + pCos * poleLen;
-      const rimY = fHandY + pSin * poleLen;
+      const ferX = fHandX + pCos * poleLen;
+      const ferY = fHandY + pSin * poleLen;
+      const hoopFarX = ferX + pCos * hoopLen;
+      const hoopFarY = ferY + pSin * hoopLen;
+      const hoopMidX = (ferX + hoopFarX) * 0.5;
+      const hoopMidY = (ferY + hoopFarY) * 0.5;
       const isLitSwing = activeSweepAlpha > 0.15;
+
+      // Step 2D gravity + running headwind + swing-inertia physics on the weighted silk bag tip!
+      const dt = Math.min(0.033, Math.max(0.004, this.lastDt || 0.016));
+      const hoopVx = (hoopMidX - this.netHoopPrevX) / dt;
+      const hoopVy = (hoopMidY - this.netHoopPrevY) / dt;
+      this.netHoopPrevX = hoopMidX;
+      this.netHoopPrevY = hoopMidY;
+
+      // Real physical forces on the hanging silk net bag:
+      // 1) Gravity pulls DOWN (+Y)
+      // 2) Running airspeed pushes BACKWARD (-X) and vertical jump/fall airflow pushes opposite vy
+      // 3) Swinging the hoop creates aerodynamic drag pulling the bag opposite hoop velocity
+      const gravY = 580;
+      const airX = -this.vx * 0.92 - hoopVx * 0.45;
+      const airY = -this.vy * 0.38 - hoopVy * 0.45;
+      const flutterY = Math.sin(time * 10.5) * 45;
+
+      this.bagVelX = (this.bagVelX + airX * dt) * Math.pow(0.035, dt);
+      this.bagVelY = (this.bagVelY + (gravY + airY + flutterY) * dt) * Math.pow(0.035, dt);
+      this.bagTipX += this.bagVelX * dt;
+      this.bagTipY += this.bagVelY * dt;
+
+      // Inextensible silk bag length constraint anchored to hoop center
+      const bagLen = 16.0;
+      const bdx = this.bagTipX - hoopMidX;
+      const bdy = this.bagTipY - hoopMidY;
+      const bDist = Math.hypot(bdx, bdy) || 0.001;
+      if (bDist > bagLen || bDist < bagLen * 0.72) {
+        const targetD = bDist > bagLen ? bagLen : bagLen * 0.72;
+        this.bagTipX = hoopMidX + (bdx / bDist) * targetD;
+        this.bagTipY = hoopMidY + (bdy / bDist) * targetD;
+      }
 
       // Slender dark carved wood shaft
       ctx.strokeStyle = '#040609';
@@ -1074,7 +1113,7 @@
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(buttX, buttY);
-      ctx.lineTo(rimX, rimY);
+      ctx.lineTo(ferX, ferY);
       ctx.stroke();
 
       // Subtle moonlight sheen along shaft
@@ -1082,7 +1121,7 @@
       ctx.lineWidth = 0.65;
       ctx.beginPath();
       ctx.moveTo(fHandX, fHandY);
-      ctx.lineTo(rimX, rimY);
+      ctx.lineTo(ferX, ferY);
       ctx.stroke();
 
       // Wrapped leather grip + tarnished brass butt cap & mounting ferrule
@@ -1098,115 +1137,116 @@
       ctx.arc(buttX, buttY, 1.35, 0, Math.PI * 2);
       ctx.fill();
 
-      const ferX = fHandX + pCos * (poleLen - 3.6);
-      const ferY = fHandY + pSin * (poleLen - 3.6);
+      // Antique brass mounting ferrule where wood shaft meets horizontal iron hoop
       ctx.strokeStyle = '#8d7343';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(ferX - pCos * 1.8, ferY - pSin * 1.8);
-      ctx.lineTo(ferX + pCos * 1.8, ferY + pSin * 1.8);
+      ctx.moveTo(ferX - pCos * 2.8, ferY - pSin * 2.8);
+      ctx.lineTo(ferX + pCos * 1.2, ferY + pSin * 1.2);
       ctx.stroke();
 
-      // Realistic Compact Hoop & Smoothly Billowing Gossamer Mesh Bag
+      // Back half of elliptical iron/brass hoop (drawn BEHIND hanging silk bag)
       ctx.save();
-      ctx.translate(rimX, rimY);
+      ctx.translate(hoopMidX, hoopMidY);
       ctx.rotate(poleAngle);
-
-      // Delicate twin antique brass Y-yoke brackets
-      ctx.strokeStyle = 'rgba(150, 128, 86, 0.72)';
+      ctx.strokeStyle = '#070a0f';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hoopLen * 0.5, 3.0, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = isLitSwing ? 'rgba(255, 240, 195, 0.8)' : 'rgba(170, 154, 120, 0.65)';
       ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.moveTo(-4.2, 0);
-      ctx.lineTo(0, -5.0);
-      ctx.moveTo(-4.2, 0);
-      ctx.lineTo(0, 5.0);
+      ctx.ellipse(0, 0, hoopLen * 0.5, 2.8, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
 
-      // Smooth wind + angular-velocity lag on the silk mesh bag (zero abrupt jumps!)
-      const flutter = Math.sin(time * 9.5) * 1.8;
-      const lagOffset = -this.bagLag * 10.5 - 3.8 + flutter;
-      const tailX = 16.5 + Math.abs(this.bagLag) * 3.0 + Math.cos(time * 8.2) * 1.0;
-      const tailY = lagOffset * 0.65;
+      // Hanging Gossamer Silk Bag (drapes smoothly from hoopNear & hoopFar down to gravity-driven bagTip!)
+      const tipX = this.bagTipX;
+      const tipY = this.bagTipY;
+      const bagAngle = Math.atan2(tipY - hoopMidY, tipX - hoopMidX);
+      // Soft natural fabric curve control points sagging gently between hoop rim and weighted tip
+      const ctrlNearX = ferX * 0.48 + tipX * 0.52 - 1.5;
+      const ctrlNearY = ferY * 0.42 + tipY * 0.58 + 2.2;
+      const ctrlFarX = hoopFarX * 0.48 + tipX * 0.52 + 1.5;
+      const ctrlFarY = hoopFarY * 0.42 + tipY * 0.58 + 2.2;
 
       const traceBag = () => {
         ctx.beginPath();
-        ctx.moveTo(0, -8.5);
-        ctx.bezierCurveTo(6.5, -9.0, 13.0, -6.2 + lagOffset * 0.25, tailX, tailY);
-        ctx.bezierCurveTo(12.5, 7.0 + lagOffset * 0.25, 6.0, 9.0, 0, 8.5);
+        ctx.moveTo(ferX, ferY);
+        ctx.quadraticCurveTo(ctrlNearX, ctrlNearY, tipX, tipY);
+        ctx.quadraticCurveTo(ctrlFarX, ctrlFarY, hoopFarX, hoopFarY);
         ctx.closePath();
       };
 
-      const bagGrad = ctx.createLinearGradient(0, 0, tailX, tailY);
+      const bagGrad = ctx.createLinearGradient(hoopMidX, hoopMidY, tipX, tipY);
       if (isLitSwing) {
-        bagGrad.addColorStop(0, `rgba(255, 236, 180, ${0.14 + activeSweepAlpha * 0.16})`);
-        bagGrad.addColorStop(1, 'rgba(255, 215, 130, 0.05)');
+        bagGrad.addColorStop(0, `rgba(255, 236, 180, ${0.15 + activeSweepAlpha * 0.16})`);
+        bagGrad.addColorStop(1, 'rgba(255, 215, 130, 0.06)');
       } else {
-        bagGrad.addColorStop(0, `rgba(145, 170, 198, ${0.13 + lightPct * 0.07})`);
-        bagGrad.addColorStop(1, 'rgba(65, 82, 104, 0.04)');
+        bagGrad.addColorStop(0, `rgba(145, 170, 198, ${0.14 + lightPct * 0.07})`);
+        bagGrad.addColorStop(1, 'rgba(65, 82, 104, 0.05)');
       }
       traceBag();
       ctx.fillStyle = bagGrad;
       ctx.fill();
 
-      // Fine clipped diamond-lattice mesh weave
+      // Clipped fine diamond-lattice weave oriented along the hanging bag's actual drape!
       ctx.save();
       traceBag();
       ctx.clip();
+      ctx.translate(hoopMidX, hoopMidY);
+      ctx.rotate(bagAngle);
       ctx.strokeStyle = isLitSwing
         ? `rgba(255, 240, 196, ${0.28 + activeSweepAlpha * 0.2})`
         : `rgba(182, 204, 228, ${0.22 + lightPct * 0.1})`;
       ctx.lineWidth = 0.55;
-      for (let m = -12; m <= 24; m += 3.3) {
+      for (let m = -12; m <= 24; m += 3.2) {
         ctx.beginPath();
-        ctx.moveTo(m, -11);
-        ctx.lineTo(m + 10, 11);
-        ctx.moveTo(m, 11);
-        ctx.lineTo(m + 10, -11);
-        ctx.stroke();
-      }
-      // Fine binding stitches along hoop rim
-      ctx.strokeStyle = 'rgba(215, 195, 152, 0.42)';
-      ctx.lineWidth = 0.75;
-      for (let sy = -6.8; sy <= 6.8; sy += 3.4) {
-        ctx.beginPath();
-        ctx.moveTo(0, sy);
-        ctx.lineTo(1.8, sy);
+        ctx.moveTo(m, -12);
+        ctx.lineTo(m + 10, 12);
+        ctx.moveTo(m, 12);
+        ctx.lineTo(m + 10, -12);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Bag contour + tiny weighted antique brass bead & tassel wisps
+      // Bag contour + tiny weighted antique brass bead at bottom tip (gives real gravity weight!)
       traceBag();
       ctx.strokeStyle = isLitSwing
-        ? `rgba(255, 238, 188, ${0.5 + activeSweepAlpha * 0.3})`
-        : 'rgba(175, 196, 220, 0.44)';
-      ctx.lineWidth = 0.95;
+        ? `rgba(255, 238, 188, ${0.48 + activeSweepAlpha * 0.3})`
+        : 'rgba(175, 196, 220, 0.42)';
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
       ctx.fillStyle = isLitSwing ? '#ffe29c' : '#8f7545';
       ctx.beginPath();
-      ctx.arc(tailX, tailY, 1.15, 0, Math.PI * 2);
+      ctx.arc(tipX, tipY, 1.25, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = isLitSwing ? 'rgba(255, 235, 175, 0.55)' : 'rgba(165, 185, 210, 0.34)';
+
+      // Subtle trailing tassel wisps blown backward by wind
+      ctx.strokeStyle = isLitSwing ? 'rgba(255, 235, 175, 0.52)' : 'rgba(165, 185, 210, 0.32)';
       ctx.lineWidth = 0.65;
       ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.lineTo(tailX + 3.2, tailY + Math.sin(time * 12) * 1.3);
-      ctx.moveTo(tailX, tailY);
-      ctx.lineTo(tailX + 2.6, tailY + 1.5 + Math.cos(time * 11) * 1.0);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - 3.6, tipY + 1.4 + Math.sin(time * 12) * 1.1);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - 2.8, tipY + 2.6 + Math.cos(time * 11) * 0.9);
       ctx.stroke();
 
-      // Compact dual-ring wrought-iron & aged-brass hoop
+      // Front half of wrought-iron & aged-brass hoop rim (drawn ON TOP of mesh attachment!)
+      ctx.save();
+      ctx.translate(hoopMidX, hoopMidY);
+      ctx.rotate(poleAngle);
       ctx.strokeStyle = '#070a0f';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 2.9, 8.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, hoopLen * 0.5, 3.0, 0, 0, Math.PI);
       ctx.stroke();
-
-      ctx.strokeStyle = isLitSwing ? '#fff2c4' : 'rgba(195, 178, 142, 0.76)';
+      ctx.strokeStyle = isLitSwing ? '#fff2c4' : 'rgba(195, 178, 142, 0.78)';
       ctx.lineWidth = 1.15;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 2.7, 8.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, hoopLen * 0.5, 2.8, 0, 0, Math.PI);
       ctx.stroke();
       ctx.restore();
     }
