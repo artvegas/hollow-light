@@ -540,7 +540,7 @@
       const coatAng = Math.PI - 0.14;
       const coatWave = time * 11.2;
 
-      // 1. Rear Field Coat Skirt Panel (dark rain-soaked charcoal-obsidian with inner shadow lining)
+      // 1. Rear Field Coat Skirt Panel (deep pitch-obsidian charcoal)
       if (!isGhost) {
         this._drawClothWave(
           ctx,
@@ -551,9 +551,9 @@
           coatAng + 0.17,
           coatWave,
           dashing ? 8 : 5.5,
-          '#11151d',
-          '#05070b',
-          'rgba(145, 168, 195, 0.16)'
+          '#090b10',
+          '#020306',
+          'rgba(120, 142, 168, 0.13)'
         );
       }
 
@@ -580,9 +580,9 @@
         const ax = kx + Math.sin(shinAng) * shinLen;
         const ay = ky + Math.cos(shinAng) * shinLen;
 
-        const trouserCol = isGhost ? '#f7c768' : (isBack ? '#05070b' : '#0b0e15');
-        const bootCol = isGhost ? '#f7c768' : (isBack ? '#030407' : '#06080d');
-        const rimCol = isGhost || isBack ? null : 'rgba(150, 174, 202, 0.18)';
+        const trouserCol = isGhost ? '#f7c768' : (isBack ? '#020306' : '#06080d');
+        const bootCol = isGhost ? '#f7c768' : (isBack ? '#010204' : '#030508');
+        const rimCol = isGhost || isBack ? null : 'rgba(130, 152, 178, 0.15)';
 
         // Thigh + knee joint + calf/boot
         this._drawAnatomicalSeg(ctx, hipX, hipY, kx, ky, 4.1, 4.5, 2.8, 2.5, 0.42, 4.6, 4.1, trouserCol, rimCol);
@@ -653,8 +653,8 @@
         const bHandX = bElbX + Math.sin(bForeA) * 12.5;
         const bHandY = bElbY + Math.cos(bForeA) * 12.5;
 
-        this._drawAnatomicalSeg(ctx, shX - 1, shY + 2, bElbX, bElbY, 2.5, 2.3, 1.9, 1.8, 0.45, 2.6, 2.3, '#0a0d13', null);
-        this._drawAnatomicalSeg(ctx, bElbX, bElbY, bHandX, bHandY, 1.9, 1.8, 1.25, 1.15, 0.32, 2.1, 1.8, '#06080d', null);
+        this._drawAnatomicalSeg(ctx, shX - 1, shY + 2, bElbX, bElbY, 2.5, 2.3, 1.9, 1.8, 0.45, 2.6, 2.3, '#05070b', null);
+        this._drawAnatomicalSeg(ctx, bElbX, bElbY, bHandX, bHandY, 1.9, 1.8, 1.25, 1.15, 0.32, 2.1, 1.8, '#030408', null);
 
         // Swinging Glass Firefly Jar
         const jarLen = 13.5;
@@ -716,15 +716,15 @@
       // Front Leg (Right)
       drawLeg(pose.rT, pose.rK, pose.rA, false);
 
-      // 4. DARKER HIGH-DETAIL WEATHERED FIELD COAT TORSO (Option A Refined!)
+      // 4. DEEP OBSIDIAN-NOIR WEATHERED FIELD COAT TORSO
       const torsoFill = isGhost ? '#f7c768' : null;
       if (isGhost) {
         ctx.fillStyle = torsoFill;
       } else {
         const tg = ctx.createLinearGradient(shX - 7, shY, hipX + 6, hipY);
-        tg.addColorStop(0, '#181e28');
-        tg.addColorStop(0.52, '#0d1118');
-        tg.addColorStop(1, '#06080d');
+        tg.addColorStop(0, '#0f131b');
+        tg.addColorStop(0.52, '#070a0f');
+        tg.addColorStop(1, '#030407');
         ctx.fillStyle = tg;
       }
       ctx.beginPath();
@@ -738,10 +738,10 @@
       ctx.fill();
 
       if (!isGhost) {
-        // Layered Front Field-Coat Skirt (dark rain-soaked canvas with pocket flap & warm amber bottom bounce!)
+        // Layered Front Field-Coat Skirt (deep rain-soaked obsidian canvas)
         const skirtG = ctx.createLinearGradient(lumbarX - 6, lumbarY + 2, hipX + 5, hipY + 14);
-        skirtG.addColorStop(0, '#151a23');
-        skirtG.addColorStop(1, '#090c12');
+        skirtG.addColorStop(0, '#0c1017');
+        skirtG.addColorStop(1, '#04060a');
         ctx.fillStyle = skirtG;
         ctx.beginPath();
         ctx.moveTo(lumbarX - 4.8, lumbarY + 2.5);
@@ -752,54 +752,54 @@
         ctx.fill();
 
         // Stitched coat hem & subtle pocket flap detail
-        ctx.strokeStyle = `rgba(218, 178, 108, ${0.14 + lightPct * 0.18})`;
-        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = `rgba(188, 152, 92, ${0.12 + lightPct * 0.14})`;
+        ctx.lineWidth = 0.7;
         ctx.beginPath();
         ctx.moveTo(hipX - 8.4, hipY + 13.2);
         ctx.lineTo(hipX + 4.4, hipY + 11.8);
         ctx.stroke();
 
-        ctx.fillStyle = '#0e121a';
-        ctx.strokeStyle = 'rgba(135, 155, 180, 0.22)';
+        ctx.fillStyle = '#070a0f';
+        ctx.strokeStyle = 'rgba(115, 134, 158, 0.18)';
         ctx.lineWidth = 0.65;
         ctx.beginPath();
         ctx.roundRect(hipX - 2.2, hipY + 3.5, 5.2, 3.8, 0.8);
         ctx.fill();
         ctx.stroke();
 
-        // Weathered Leather Cross-Chest Bandolier & Waist Belt with Tarnished Bronze Buckle + Side Pouch
-        ctx.strokeStyle = '#241c15';
+        // Darkened Weathered Leather Cross-Chest Bandolier & Waist Belt with Dull Bronze Buckle + Side Pouch
+        ctx.strokeStyle = '#16110d';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(shX - 3.6, shY + 1.5);
         ctx.lineTo(lumbarX + 3.8, lumbarY + 1.2);
         ctx.stroke();
 
-        ctx.strokeStyle = '#291f17';
+        ctx.strokeStyle = '#1a130e';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(lumbarX - 4.8, lumbarY + 1.8);
         ctx.lineTo(lumbarX + 4.4, lumbarY + 1.4);
         ctx.stroke();
 
-        // Dull tarnished bronze belt buckle
-        ctx.fillStyle = '#997c46';
+        // Tarnished bronze belt buckle
+        ctx.fillStyle = '#7c6438';
         ctx.fillRect(lumbarX + 1.5, lumbarY + 0.3, 2.2, 2.2);
 
         // Hanging leather side pouch on belt
-        ctx.fillStyle = '#1b1510';
-        ctx.strokeStyle = 'rgba(165, 138, 92, 0.28)';
+        ctx.fillStyle = '#100c09';
+        ctx.strokeStyle = 'rgba(140, 118, 80, 0.24)';
         ctx.lineWidth = 0.65;
         ctx.beginPath();
         ctx.roundRect(lumbarX - 5.2, lumbarY + 2.8, 4.0, 5.2, 1.0);
         ctx.fill();
         ctx.stroke();
 
-        // Structured Dark Shoulder Storm-Flap / Short Rain-Capelet + Collar Clasp
+        // Deep Obsidian Shoulder Storm-Flap / Short Rain-Capelet + Collar Clasp
         const flapG = ctx.createLinearGradient(shX - 9, shY - 2, ribX + 4, ribY + 6);
-        flapG.addColorStop(0, '#222a36');
-        flapG.addColorStop(0.55, '#121720');
-        flapG.addColorStop(1, '#080b10');
+        flapG.addColorStop(0, '#141923');
+        flapG.addColorStop(0.55, '#090c12');
+        flapG.addColorStop(1, '#040609');
         ctx.fillStyle = flapG;
         ctx.beginPath();
         ctx.moveTo(shX + 5.2, shY - 0.8);
@@ -810,13 +810,13 @@
         ctx.fill();
 
         // Collar clasp glint & subtle moonlight coat lapel edge
-        ctx.fillStyle = 'rgba(185, 170, 135, 0.65)';
+        ctx.fillStyle = 'rgba(162, 148, 118, 0.56)';
         ctx.beginPath();
-        ctx.arc(shX + 3.8, shY + 0.8, 0.95, 0, Math.PI * 2);
+        ctx.arc(shX + 3.8, shY + 0.8, 0.9, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(165, 188, 214, 0.26)';
-        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = 'rgba(145, 168, 194, 0.21)';
+        ctx.lineWidth = 0.75;
         ctx.beginPath();
         ctx.moveTo(shX + 5.0, shY);
         ctx.lineTo(ribX + 5.2, ribY);
@@ -825,12 +825,12 @@
         ctx.stroke();
       }
 
-      // 5. Realistic Neck, Soot-Stained Face Bandages & Deep Dark Draped Hood
-      this._drawAnatomicalSeg(ctx, shX, shY, headX - 0.7, headY + 3.2, 2.4, 2.4, 2.0, 2.0, 0.5, 2.2, 2.2, isGhost ? '#f7c768' : '#0f131b', null);
+      // 5. Realistic Neck, Dark Soot-Stained Face Bandages & Pitch-Dark Draped Hood
+      this._drawAnatomicalSeg(ctx, shX, shY, headX - 0.7, headY + 3.2, 2.4, 2.4, 2.0, 2.0, 0.5, 2.2, 2.2, isGhost ? '#f7c768' : '#080b10', null);
 
       if (!isGhost) {
-        // Loose frayed soot-stained bandage end fluttering subtly behind hood
-        this._drawClothWave(ctx, headX - 4.8, headY + 3.6, 16, 1.8, coatAng - 0.08, coatWave + 1.4, 3.2, '#4b5360', 'rgba(65, 74, 88, 0.06)', null);
+        // Loose frayed dark bandage end fluttering subtly behind hood
+        this._drawClothWave(ctx, headX - 4.8, headY + 3.6, 16, 1.8, coatAng - 0.08, coatWave + 1.4, 3.2, '#303742', 'rgba(42, 49, 60, 0.05)', null);
 
         // Sculpted human cranial profile (brow, subtle nose bridge, chin)
         ctx.save();
@@ -843,11 +843,11 @@
         ctx.quadraticCurveTo(headX - 6.2, headY + 1.8, headX - 5.5, headY - 2.8);
         ctx.quadraticCurveTo(headX - 2.8, headY - 7.2, headX + 2.3, headY - 6.5);
         ctx.closePath();
-        ctx.fillStyle = '#04060a';
+        ctx.fillStyle = '#020306';
         ctx.fill();
         ctx.clip();
 
-        // Darker soot-stained damp linen bandages wrapping lower face & brow
+        // Deep soot-darkened damp linen bandages wrapping lower face & brow
         const wrap = (yOff, ang, h, c1, c2) => {
           ctx.save();
           ctx.translate(headX + 1.8, headY + yOff);
@@ -858,44 +858,44 @@
           g.addColorStop(1, c2);
           ctx.fillStyle = g;
           ctx.fillRect(-8, -h * 0.5, 16, h);
-          ctx.strokeStyle = 'rgba(165, 180, 198, 0.24)';
+          ctx.strokeStyle = 'rgba(135, 150, 170, 0.19)';
           ctx.lineWidth = 0.45;
           ctx.beginPath(); ctx.moveTo(-8, -h * 0.5); ctx.lineTo(8, -h * 0.5); ctx.stroke();
-          ctx.strokeStyle = 'rgba(3, 5, 9, 0.65)';
+          ctx.strokeStyle = 'rgba(2, 3, 6, 0.75)';
           ctx.beginPath(); ctx.moveTo(-8, h * 0.5); ctx.lineTo(8, h * 0.5); ctx.stroke();
           ctx.restore();
         };
-        wrap(4.0, -0.14, 2.3, '#444d5a', '#262c36');
-        wrap(2.1, 0.11, 2.2, '#535d6c', '#303743');
-        wrap(0.6, -0.07, 1.9, '#48515f', '#2a303b');
-        wrap(-3.9, 0.08, 2.4, '#4c5664', '#2c333e');
+        wrap(4.0, -0.14, 2.3, '#2b313c', '#151920');
+        wrap(2.1, 0.11, 2.2, '#363e4b', '#1c212a');
+        wrap(0.6, -0.07, 1.9, '#2e3541', '#181c24');
+        wrap(-3.9, 0.08, 2.4, '#323946', '#1a1f28');
 
         // Recessed shadow eye opening slit
-        ctx.fillStyle = '#020306';
+        ctx.fillStyle = '#010204';
         ctx.fillRect(headX - 3, headY - 2.5, 11, 2.1);
         ctx.restore();
 
         // Two small subtle eye openings
         if (!this.blinking) {
-          ctx.fillStyle = 'rgba(218, 232, 248, 0.78)';
+          ctx.fillStyle = 'rgba(218, 232, 248, 0.76)';
           ctx.beginPath();
           ctx.ellipse(headX + 4.1, headY - 1.4, 1.1, 0.54, -0.12, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = 'rgba(182, 202, 224, 0.52)';
+          ctx.fillStyle = 'rgba(182, 202, 224, 0.48)';
           ctx.beginPath();
           ctx.ellipse(headX + 1.9, headY - 1.5, 0.75, 0.46, -0.08, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // Deep Rain-Darkened Draped Cloth Hood with Cowl Seam Fold
+      // Pitch-Obsidian Draped Cloth Hood with Subtle Cowl Seam Fold
       if (isGhost) {
         ctx.fillStyle = '#f7c768';
       } else {
         const hGrad = ctx.createLinearGradient(headX - 11, headY - 10, headX + 6, shY + 2);
-        hGrad.addColorStop(0, '#27303e');
-        hGrad.addColorStop(0.45, '#141922');
-        hGrad.addColorStop(1, '#080b10');
+        hGrad.addColorStop(0, '#181e28');
+        hGrad.addColorStop(0.45, '#0b0e14');
+        hGrad.addColorStop(1, '#040609');
         ctx.fillStyle = hGrad;
       }
       ctx.beginPath();
@@ -910,15 +910,15 @@
       ctx.fill();
 
       if (!isGhost) {
-        // Subtle moonlight hood ridge & internal hood fold crease
-        ctx.strokeStyle = 'rgba(175, 196, 220, 0.32)';
+        // Subtle moonlight hood ridge & deep fold crease
+        ctx.strokeStyle = 'rgba(155, 178, 204, 0.26)';
         ctx.lineWidth = 0.85;
         ctx.beginPath();
         ctx.moveTo(headX + 6.2, headY - 3.4);
         ctx.quadraticCurveTo(headX + 3.0, headY - 9.4, headX - 3.3, headY - 8.7);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(4, 6, 10, 0.65)';
+        ctx.strokeStyle = 'rgba(2, 3, 6, 0.8)';
         ctx.lineWidth = 0.85;
         ctx.beginPath();
         ctx.moveTo(headX - 2.6, headY - 7.8);
@@ -984,74 +984,169 @@
       const fHandX = fElbX + Math.sin(fForeA) * 12.5;
       const fHandY = fElbY + Math.cos(fForeA) * 12.5;
 
-      // Upper sleeve & cuffed leather forearm gauntlet
-      this._drawAnatomicalSeg(ctx, shX + 1.4, shY + 2.0, fElbX, fElbY, 2.6, 2.3, 1.95, 1.8, 0.42, 2.7, 2.3, '#131822', 'rgba(160,182,208,0.18)');
-      this._drawAnatomicalSeg(ctx, fElbX, fElbY, fHandX, fHandY, 1.95, 1.8, 1.3, 1.2, 0.3, 2.2, 1.9, '#0a0d14', 'rgba(155,176,202,0.14)');
+      // Upper sleeve & cuffed dark forearm gauntlet
+      this._drawAnatomicalSeg(ctx, shX + 1.4, shY + 2.0, fElbX, fElbY, 2.6, 2.3, 1.95, 1.8, 0.42, 2.7, 2.3, '#0a0d14', 'rgba(140,162,188,0.15)');
+      this._drawAnatomicalSeg(ctx, fElbX, fElbY, fHandX, fHandY, 1.95, 1.8, 1.3, 1.2, 0.3, 2.2, 1.9, '#05070b', 'rgba(135,156,182,0.12)');
 
       // Wrist cuff wrap & gloved hand
       const cuffX = fElbX + (fHandX - fElbX) * 0.72;
       const cuffY = fElbY + (fHandY - fElbY) * 0.72;
-      ctx.strokeStyle = 'rgba(155, 138, 108, 0.36)';
+      ctx.strokeStyle = 'rgba(135, 118, 90, 0.34)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(cuffX - 1.5, cuffY - 1.2);
       ctx.lineTo(cuffX + 1.5, cuffY + 1.2);
       ctx.stroke();
 
-      // Wooden net pole
+      // Handcrafted Antique Gothic Firefly Net
       const poleLen = 46;
-      const rimX = fHandX + Math.cos(poleAngle) * poleLen;
-      const rimY = fHandY + Math.sin(poleAngle) * poleLen;
+      const pCos = Math.cos(poleAngle);
+      const pSin = Math.sin(poleAngle);
+      const buttX = fHandX - pCos * 12;
+      const buttY = fHandY - pSin * 12;
+      const rimX = fHandX + pCos * poleLen;
+      const rimY = fHandY + pSin * poleLen;
 
-      ctx.strokeStyle = '#05070b';
-      ctx.lineWidth = 2.4;
+      // Tapered dark carved wood shaft
+      ctx.strokeStyle = '#040609';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(fHandX - Math.cos(poleAngle) * 10, fHandY - Math.sin(poleAngle) * 10);
+      ctx.moveTo(buttX, buttY);
       ctx.lineTo(rimX, rimY);
       ctx.stroke();
 
-      ctx.strokeStyle = `rgba(185, 202, 222, ${0.2 + (swinging ? 0.34 : 0)})`;
-      ctx.lineWidth = 0.85;
+      // Subtle wood-grain moonlight highlight along pole
+      ctx.strokeStyle = `rgba(165, 182, 202, ${0.18 + (swinging ? 0.3 : 0)})`;
+      ctx.lineWidth = 0.75;
       ctx.beginPath();
       ctx.moveTo(fHandX, fHandY);
       ctx.lineTo(rimX, rimY);
       ctx.stroke();
 
-      // Wire hoop + trailing translucent silk mesh bag
+      // Wrapped leather grip + tarnished brass butt cap & mounting ferrule collar!
+      ctx.strokeStyle = '#261d15';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(fHandX - pCos * 5, fHandY - pSin * 5);
+      ctx.lineTo(fHandX + pCos * 6, fHandY + pSin * 6);
+      ctx.stroke();
+
+      // Tarnished brass butt cap
+      ctx.fillStyle = '#826a3d';
+      ctx.beginPath();
+      ctx.arc(buttX, buttY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Antique brass ferrule & twin yoke brackets joining pole to hoop!
+      const ferX = fHandX + pCos * (poleLen - 5);
+      const ferY = fHandY + pSin * (poleLen - 5);
+      ctx.strokeStyle = '#8d7343';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(ferX - pCos * 2.5, ferY - pSin * 2.5);
+      ctx.lineTo(ferX + pCos * 2.5, ferY + pSin * 2.5);
+      ctx.stroke();
+
+      // Detailed billowing gossamer diamond-lattice net bag & dual wrought-iron hoop!
       ctx.save();
       ctx.translate(rimX, rimY);
       ctx.rotate(poleAngle);
 
-      const trailFlutter = swinging ? -17 : -10 + Math.sin(time * 9) * 2.5;
-      ctx.fillStyle = swinging
-        ? 'rgba(255, 240, 195, 0.24)'
-        : `rgba(185, 208, 232, ${0.12 + lightPct * 0.1})`;
-      ctx.strokeStyle = swinging
-        ? 'rgba(255, 238, 185, 0.72)'
-        : 'rgba(185, 205, 228, 0.42)';
-      ctx.lineWidth = 1.35;
-
+      // Twin Y-yoke support struts anchoring hoop to brass ferrule
+      ctx.strokeStyle = 'rgba(150, 128, 86, 0.72)';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.moveTo(0, -12.5);
-      ctx.quadraticCurveTo(18, -10.5, 22, trailFlutter * 0.45);
-      ctx.quadraticCurveTo(14, 13, 0, 12.5);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(0, -7.5);
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(0, 7.5);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(215, 228, 245, 0.18)';
+      const sagY = swinging ? -16 : -7.5 + Math.sin(time * 9.5) * 2.8;
+      const tailX = swinging ? 27 : 25 + Math.cos(time * 8.2) * 1.6;
+      const tailY = sagY * 0.55;
+
+      // Build billowing tapered gossamer bag path
+      const traceBag = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -13.5);
+        ctx.bezierCurveTo(10, -14.5, 20, -10.5 + sagY * 0.25, tailX, tailY);
+        ctx.bezierCurveTo(19, 11.5 + sagY * 0.25, 9, 14.5, 0, 13.5);
+        ctx.closePath();
+      };
+
+      // Translucent smoked-silk net interior fill
+      const bagGrad = ctx.createLinearGradient(0, 0, tailX, tailY);
+      if (swinging) {
+        bagGrad.addColorStop(0, 'rgba(255, 236, 180, 0.28)');
+        bagGrad.addColorStop(1, 'rgba(255, 215, 130, 0.08)');
+      } else {
+        bagGrad.addColorStop(0, `rgba(145, 170, 198, ${0.14 + lightPct * 0.08})`);
+        bagGrad.addColorStop(1, 'rgba(65, 82, 104, 0.05)');
+      }
+      traceBag();
+      ctx.fillStyle = bagGrad;
+      ctx.fill();
+
+      // Clipped crisp fine diamond-lattice weave mesh inside the bag!
+      ctx.save();
+      traceBag();
+      ctx.clip();
+      ctx.strokeStyle = swinging
+        ? 'rgba(255, 240, 196, 0.45)'
+        : `rgba(182, 204, 228, ${0.22 + lightPct * 0.12})`;
+      ctx.lineWidth = 0.65;
+      for (let m = -18; m <= 32; m += 4.5) {
+        ctx.beginPath();
+        ctx.moveTo(m, -16);
+        ctx.lineTo(m + 14, 16);
+        ctx.moveTo(m, 16);
+        ctx.lineTo(m + 14, -16);
+        ctx.stroke();
+      }
+      // Subtle hoop-edge binding stitches where mesh ties onto the iron ring
+      ctx.strokeStyle = 'rgba(215, 195, 152, 0.42)';
+      ctx.lineWidth = 0.9;
+      for (let sy = -11; sy <= 11; sy += 4.4) {
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(2.4, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Outer bag contour seam + tiny weighted antique brass bead & tassel at tip!
+      traceBag();
+      ctx.strokeStyle = swinging ? 'rgba(255, 238, 188, 0.78)' : 'rgba(175, 196, 220, 0.46)';
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+
+      // Weighted brass knot bead + wisps at bag tip
+      ctx.fillStyle = swinging ? '#ffe29c' : '#8f7545';
+      ctx.beginPath();
+      ctx.arc(tailX, tailY, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = swinging ? 'rgba(255, 235, 175, 0.6)' : 'rgba(165, 185, 210, 0.36)';
       ctx.lineWidth = 0.75;
       ctx.beginPath();
-      ctx.moveTo(4, -9.5);
-      ctx.lineTo(16, 4);
-      ctx.moveTo(4, 9.5);
-      ctx.lineTo(16, -4);
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(tailX + 4.5, tailY + Math.sin(time * 12) * 1.8);
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(tailX + 3.6, tailY + 2.2 + Math.cos(time * 11) * 1.4);
       ctx.stroke();
 
-      ctx.strokeStyle = swinging ? '#fff2c4' : 'rgba(210, 222, 238, 0.62)';
-      ctx.lineWidth = 2.0;
+      // Dual-layered wrought-iron & tarnished brass hoop rim
+      ctx.strokeStyle = '#070a0f';
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 4.0, 13.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 4.4, 13.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = swinging ? '#fff2c4' : 'rgba(195, 178, 142, 0.75)';
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.1, 13.4, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
