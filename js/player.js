@@ -86,11 +86,15 @@
       this.maxJumpHold = 0.26; // hold up to 0.26s for full-height leap (~184px peak)
       this.fastFalling = false;
 
-      // Active Net Swing state
+      // Active Net Swing state (separate crisp gameplay catch window & smooth visual return)
       this.netTimer = 0;
-      this.netDuration = 0.26;
+      this.netDuration = 0.24;
+      this.netAnimTimer = 0;
+      this.netAnimDuration = 0.44;
       this.netCooldown = 0;
       this.netSlowTimer = 0;
+      this.prevPoleAngle = -0.42;
+      this.bagLag = 0;
 
       // Flash-Dash state
       this.dashTimer = 0;
@@ -143,7 +147,8 @@
     triggerNet(audio) {
       if (!this.alive || this.netCooldown > 0) return false;
       this.netTimer = this.netDuration;
-      this.netCooldown = 0.36;
+      this.netAnimTimer = this.netAnimDuration;
+      this.netCooldown = 0.38;
 
       if (this.grounded) {
         this.netSlowTimer = 0.22;
@@ -169,13 +174,13 @@
     getNetHitbox() {
       if (this.netTimer <= 0) return null;
       const progress = 1 - this.netTimer / this.netDuration;
-      if (progress < 0.06 || progress > 0.92) return null;
+      if (progress < 0.06 || progress > 0.94) return null;
 
-      const sweepAngle = -1.65 + progress * 2.55;
-      const reach = 78;
-      const cx = this.x + 16 + Math.cos(sweepAngle) * reach * 0.86;
+      const sweepAngle = -1.55 + progress * 2.25;
+      const reach = 68;
+      const cx = this.x + 14 + Math.cos(sweepAngle) * reach * 0.86;
       const cy = this.y - 54 + Math.sin(sweepAngle) * reach * 0.92;
-      return { cx, cy, radius: 56 };
+      return { cx, cy, radius: 52 };
     }
 
     getJarWorldPos() {
@@ -200,6 +205,7 @@
       if (this.coyoteTimer > 0) this.coyoteTimer -= dt;
       if (this.jumpBuffer > 0) this.jumpBuffer -= dt;
       if (this.netTimer > 0) this.netTimer = Math.max(0, this.netTimer - dt);
+      if (this.netAnimTimer > 0) this.netAnimTimer = Math.max(0, this.netAnimTimer - dt);
       if (this.netCooldown > 0) this.netCooldown = Math.max(0, this.netCooldown - dt);
       if (this.netSlowTimer > 0) this.netSlowTimer = Math.max(0, this.netSlowTimer - dt);
       if (this.dashTimer > 0) this.dashTimer = Math.max(0, this.dashTimer - dt);
@@ -935,54 +941,108 @@
     }
 
     _drawNetAndFrontArm(ctx, shX, shY, cycleT, lightPct, time) {
-      const swinging = this.netTimer > 0;
-      let poleAngle, fUpperA, fForeA;
+      // Smoothstep & lerp helpers for zero-snap start/end transitions
+      const smooth = (t) => {
+        const c = Math.max(0, Math.min(1, t));
+        return c * c * (3 - 2 * c);
+      };
+      const lerp = (a, b, t) => a + (b - a) * t;
 
-      if (swinging) {
-        const p = 1 - this.netTimer / this.netDuration;
-        const eased = 1 - Math.pow(1 - p, 2.4);
-        poleAngle = -1.85 + eased * 2.85;
-        fUpperA = poleAngle + 0.42;
-        fForeA = poleAngle + 0.1;
+      // Natural resting carry pose (continuous running arm swing)
+      const armSwing = Math.sin(cycleT * Math.PI * 2);
+      const restUpperA = 0.16 + armSwing * 0.34;
+      const restForeA = restUpperA + 1.02;
+      const restPoleA = -0.44 + armSwing * 0.07;
 
-        // Luminous white-gold crescent motion smear
-        ctx.save();
-        const arcOriginX = shX + 8;
-        const arcOriginY = shY + 4;
-        const startAng = Math.max(-1.85, poleAngle - 1.25);
-        const endAng = poleAngle;
-        const smearAlpha = Math.sin(p * Math.PI) * 0.7;
+      let fUpperA = restUpperA;
+      let fForeA = restForeA;
+      let poleAngle = restPoleA;
+      let activeSweepAlpha = 0;
+      let sweepProgress = 0;
 
-        const smearGrad = ctx.createRadialGradient(arcOriginX, arcOriginY, 24, arcOriginX, arcOriginY, 78);
-        smearGrad.addColorStop(0, 'rgba(255, 235, 175, 0)');
-        smearGrad.addColorStop(0.55, `rgba(255, 224, 140, ${smearAlpha * 0.45})`);
-        smearGrad.addColorStop(0.88, `rgba(255, 248, 220, ${smearAlpha})`);
-        smearGrad.addColorStop(1, 'rgba(255, 248, 220, 0)');
+      if (this.netAnimTimer > 0) {
+        const p = 1 - this.netAnimTimer / this.netAnimDuration; // 0 -> 1 smoothly
 
-        ctx.fillStyle = smearGrad;
-        ctx.beginPath();
-        ctx.moveTo(arcOriginX, arcOriginY);
-        ctx.arc(arcOriginX, arcOriginY, 78, startAng, endAng);
-        ctx.closePath();
-        ctx.fill();
+        // 3-phase realistic human swing:
+        // Phase 1 (0.00 -> 0.16): smooth anticipation wind-up from carry pose
+        // Phase 2 (0.16 -> 0.58): crisp forward whip sweep through catch arc
+        // Phase 3 (0.58 -> 1.00): natural follow-through deceleration & silky ease-back into carry pose!
+        const windUpperA = -1.15;
+        const windForeA = -0.75;
+        const windPoleA = -1.52;
 
-        ctx.strokeStyle = `rgba(255, 246, 210, ${smearAlpha * 0.92})`;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(arcOriginX, arcOriginY, 68, startAng + 0.15, endAng);
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        const armSwing = Math.sin(cycleT * Math.PI * 2);
-        fUpperA = 0.16 + armSwing * 0.34;
-        fForeA = fUpperA + 1.02;
-        poleAngle = -0.46 + armSwing * 0.08;
+        const endUpperA = 1.02;
+        const endForeA = 1.18;
+        const endPoleA = 0.68;
+
+        if (p < 0.16) {
+          const t = smooth(p / 0.16);
+          fUpperA = lerp(restUpperA, windUpperA, t);
+          fForeA = lerp(restForeA, windForeA, t);
+          poleAngle = lerp(restPoleA, windPoleA, t);
+        } else if (p < 0.58) {
+          const raw = (p - 0.16) / 0.42;
+          // Fast whip acceleration with gentle cushioned arrival
+          const t = raw < 0.5
+            ? 2 * raw * raw
+            : 1 - Math.pow(-2 * raw + 2, 2.2) / 2;
+          fUpperA = lerp(windUpperA, endUpperA, t);
+          fForeA = lerp(windForeA, endForeA, t);
+          poleAngle = lerp(windPoleA, endPoleA, t);
+          sweepProgress = t;
+          activeSweepAlpha = Math.sin(raw * Math.PI);
+        } else {
+          // Gentle follow-through settle -> smooth return to live running carry pose (ZERO snap!)
+          const raw = (p - 0.58) / 0.42;
+          const settle = Math.sin(Math.min(1, raw * 2.2) * Math.PI) * 0.08;
+          const t = smooth(raw);
+          fUpperA = lerp(endUpperA + settle, restUpperA, t);
+          fForeA = lerp(endForeA + settle * 1.2, restForeA, t);
+          poleAngle = lerp(endPoleA + settle * 1.4, restPoleA, t);
+        }
       }
+
+      // Compute smooth velocity-driven silk bag lag (never snaps on state change!)
+      const poleVel = poleAngle - this.prevPoleAngle;
+      this.prevPoleAngle = poleAngle;
+      const targetLag = Math.max(-1.0, Math.min(1.0, poleVel * 6.5));
+      this.bagLag += (targetLag - this.bagLag) * 0.28;
 
       const fElbX = shX + 1.4 + Math.sin(fUpperA) * 13.5;
       const fElbY = shY + 2.0 + Math.cos(fUpperA) * 13.5;
       const fHandX = fElbX + Math.sin(fForeA) * 12.5;
       const fHandY = fElbY + Math.cos(fForeA) * 12.5;
+
+      // Subtle, realistic luminous silk trail during the active forward sweep ONLY
+      if (activeSweepAlpha > 0.02) {
+        ctx.save();
+        const arcOriginX = fHandX;
+        const arcOriginY = fHandY;
+        const trailSpan = 0.95 * Math.min(1, sweepProgress * 1.8);
+        const startAng = poleAngle - trailSpan;
+        const endAng = poleAngle;
+        const smearAlpha = activeSweepAlpha * 0.56;
+
+        const smearGrad = ctx.createRadialGradient(arcOriginX, arcOriginY, 16, arcOriginX, arcOriginY, 44);
+        smearGrad.addColorStop(0, 'rgba(255, 235, 175, 0)');
+        smearGrad.addColorStop(0.58, `rgba(255, 224, 140, ${smearAlpha * 0.42})`);
+        smearGrad.addColorStop(0.9, `rgba(255, 248, 220, ${smearAlpha})`);
+        smearGrad.addColorStop(1, 'rgba(255, 248, 220, 0)');
+
+        ctx.fillStyle = smearGrad;
+        ctx.beginPath();
+        ctx.moveTo(arcOriginX, arcOriginY);
+        ctx.arc(arcOriginX, arcOriginY, 44, startAng, endAng);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(255, 246, 210, ${smearAlpha * 0.85})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(arcOriginX, arcOriginY, 37, startAng + 0.1, endAng);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Upper sleeve & cuffed dark forearm gauntlet
       this._drawAnatomicalSeg(ctx, shX + 1.4, shY + 2.0, fElbX, fElbY, 2.6, 2.3, 1.95, 1.8, 0.42, 2.7, 2.3, '#0a0d14', 'rgba(140,162,188,0.15)');
@@ -992,161 +1052,161 @@
       const cuffX = fElbX + (fHandX - fElbX) * 0.72;
       const cuffY = fElbY + (fHandY - fElbY) * 0.72;
       ctx.strokeStyle = 'rgba(135, 118, 90, 0.34)';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.moveTo(cuffX - 1.5, cuffY - 1.2);
-      ctx.lineTo(cuffX + 1.5, cuffY + 1.2);
+      ctx.moveTo(cuffX - 1.4, cuffY - 1.1);
+      ctx.lineTo(cuffX + 1.4, cuffY + 1.1);
       ctx.stroke();
 
-      // Handcrafted Antique Gothic Firefly Net
-      const poleLen = 46;
+      // Realistic One-Handed Antique Forest Firefly Net (human-scaled!)
+      const poleLen = 30;
       const pCos = Math.cos(poleAngle);
       const pSin = Math.sin(poleAngle);
-      const buttX = fHandX - pCos * 12;
-      const buttY = fHandY - pSin * 12;
+      const buttX = fHandX - pCos * 7.5;
+      const buttY = fHandY - pSin * 7.5;
       const rimX = fHandX + pCos * poleLen;
       const rimY = fHandY + pSin * poleLen;
+      const isLitSwing = activeSweepAlpha > 0.15;
 
-      // Tapered dark carved wood shaft
+      // Slender dark carved wood shaft
       ctx.strokeStyle = '#040609';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 1.85;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(buttX, buttY);
       ctx.lineTo(rimX, rimY);
       ctx.stroke();
 
-      // Subtle wood-grain moonlight highlight along pole
-      ctx.strokeStyle = `rgba(165, 182, 202, ${0.18 + (swinging ? 0.3 : 0)})`;
-      ctx.lineWidth = 0.75;
+      // Subtle moonlight sheen along shaft
+      ctx.strokeStyle = `rgba(165, 182, 202, ${0.18 + activeSweepAlpha * 0.25})`;
+      ctx.lineWidth = 0.65;
       ctx.beginPath();
       ctx.moveTo(fHandX, fHandY);
       ctx.lineTo(rimX, rimY);
       ctx.stroke();
 
-      // Wrapped leather grip + tarnished brass butt cap & mounting ferrule collar!
+      // Wrapped leather grip + tarnished brass butt cap & mounting ferrule
       ctx.strokeStyle = '#261d15';
-      ctx.lineWidth = 3.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(fHandX - pCos * 5, fHandY - pSin * 5);
-      ctx.lineTo(fHandX + pCos * 6, fHandY + pSin * 6);
+      ctx.moveTo(fHandX - pCos * 3.8, fHandY - pSin * 3.8);
+      ctx.lineTo(fHandX + pCos * 4.5, fHandY + pSin * 4.5);
       ctx.stroke();
 
-      // Tarnished brass butt cap
       ctx.fillStyle = '#826a3d';
       ctx.beginPath();
-      ctx.arc(buttX, buttY, 1.8, 0, Math.PI * 2);
+      ctx.arc(buttX, buttY, 1.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // Antique brass ferrule & twin yoke brackets joining pole to hoop!
-      const ferX = fHandX + pCos * (poleLen - 5);
-      const ferY = fHandY + pSin * (poleLen - 5);
+      const ferX = fHandX + pCos * (poleLen - 3.6);
+      const ferY = fHandY + pSin * (poleLen - 3.6);
       ctx.strokeStyle = '#8d7343';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(ferX - pCos * 2.5, ferY - pSin * 2.5);
-      ctx.lineTo(ferX + pCos * 2.5, ferY + pSin * 2.5);
+      ctx.moveTo(ferX - pCos * 1.8, ferY - pSin * 1.8);
+      ctx.lineTo(ferX + pCos * 1.8, ferY + pSin * 1.8);
       ctx.stroke();
 
-      // Detailed billowing gossamer diamond-lattice net bag & dual wrought-iron hoop!
+      // Realistic Compact Hoop & Smoothly Billowing Gossamer Mesh Bag
       ctx.save();
       ctx.translate(rimX, rimY);
       ctx.rotate(poleAngle);
 
-      // Twin Y-yoke support struts anchoring hoop to brass ferrule
+      // Delicate twin antique brass Y-yoke brackets
       ctx.strokeStyle = 'rgba(150, 128, 86, 0.72)';
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.moveTo(-6, 0);
-      ctx.lineTo(0, -7.5);
-      ctx.moveTo(-6, 0);
-      ctx.lineTo(0, 7.5);
+      ctx.moveTo(-4.2, 0);
+      ctx.lineTo(0, -5.0);
+      ctx.moveTo(-4.2, 0);
+      ctx.lineTo(0, 5.0);
       ctx.stroke();
 
-      const sagY = swinging ? -16 : -7.5 + Math.sin(time * 9.5) * 2.8;
-      const tailX = swinging ? 27 : 25 + Math.cos(time * 8.2) * 1.6;
-      const tailY = sagY * 0.55;
+      // Smooth wind + angular-velocity lag on the silk mesh bag (zero abrupt jumps!)
+      const flutter = Math.sin(time * 9.5) * 1.8;
+      const lagOffset = -this.bagLag * 10.5 - 3.8 + flutter;
+      const tailX = 16.5 + Math.abs(this.bagLag) * 3.0 + Math.cos(time * 8.2) * 1.0;
+      const tailY = lagOffset * 0.65;
 
-      // Build billowing tapered gossamer bag path
       const traceBag = () => {
         ctx.beginPath();
-        ctx.moveTo(0, -13.5);
-        ctx.bezierCurveTo(10, -14.5, 20, -10.5 + sagY * 0.25, tailX, tailY);
-        ctx.bezierCurveTo(19, 11.5 + sagY * 0.25, 9, 14.5, 0, 13.5);
+        ctx.moveTo(0, -8.5);
+        ctx.bezierCurveTo(6.5, -9.0, 13.0, -6.2 + lagOffset * 0.25, tailX, tailY);
+        ctx.bezierCurveTo(12.5, 7.0 + lagOffset * 0.25, 6.0, 9.0, 0, 8.5);
         ctx.closePath();
       };
 
-      // Translucent smoked-silk net interior fill
       const bagGrad = ctx.createLinearGradient(0, 0, tailX, tailY);
-      if (swinging) {
-        bagGrad.addColorStop(0, 'rgba(255, 236, 180, 0.28)');
-        bagGrad.addColorStop(1, 'rgba(255, 215, 130, 0.08)');
+      if (isLitSwing) {
+        bagGrad.addColorStop(0, `rgba(255, 236, 180, ${0.14 + activeSweepAlpha * 0.16})`);
+        bagGrad.addColorStop(1, 'rgba(255, 215, 130, 0.05)');
       } else {
-        bagGrad.addColorStop(0, `rgba(145, 170, 198, ${0.14 + lightPct * 0.08})`);
-        bagGrad.addColorStop(1, 'rgba(65, 82, 104, 0.05)');
+        bagGrad.addColorStop(0, `rgba(145, 170, 198, ${0.13 + lightPct * 0.07})`);
+        bagGrad.addColorStop(1, 'rgba(65, 82, 104, 0.04)');
       }
       traceBag();
       ctx.fillStyle = bagGrad;
       ctx.fill();
 
-      // Clipped crisp fine diamond-lattice weave mesh inside the bag!
+      // Fine clipped diamond-lattice mesh weave
       ctx.save();
       traceBag();
       ctx.clip();
-      ctx.strokeStyle = swinging
-        ? 'rgba(255, 240, 196, 0.45)'
-        : `rgba(182, 204, 228, ${0.22 + lightPct * 0.12})`;
-      ctx.lineWidth = 0.65;
-      for (let m = -18; m <= 32; m += 4.5) {
+      ctx.strokeStyle = isLitSwing
+        ? `rgba(255, 240, 196, ${0.28 + activeSweepAlpha * 0.2})`
+        : `rgba(182, 204, 228, ${0.22 + lightPct * 0.1})`;
+      ctx.lineWidth = 0.55;
+      for (let m = -12; m <= 24; m += 3.3) {
         ctx.beginPath();
-        ctx.moveTo(m, -16);
-        ctx.lineTo(m + 14, 16);
-        ctx.moveTo(m, 16);
-        ctx.lineTo(m + 14, -16);
+        ctx.moveTo(m, -11);
+        ctx.lineTo(m + 10, 11);
+        ctx.moveTo(m, 11);
+        ctx.lineTo(m + 10, -11);
         ctx.stroke();
       }
-      // Subtle hoop-edge binding stitches where mesh ties onto the iron ring
+      // Fine binding stitches along hoop rim
       ctx.strokeStyle = 'rgba(215, 195, 152, 0.42)';
-      ctx.lineWidth = 0.9;
-      for (let sy = -11; sy <= 11; sy += 4.4) {
+      ctx.lineWidth = 0.75;
+      for (let sy = -6.8; sy <= 6.8; sy += 3.4) {
         ctx.beginPath();
         ctx.moveTo(0, sy);
-        ctx.lineTo(2.4, sy);
+        ctx.lineTo(1.8, sy);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Outer bag contour seam + tiny weighted antique brass bead & tassel at tip!
+      // Bag contour + tiny weighted antique brass bead & tassel wisps
       traceBag();
-      ctx.strokeStyle = swinging ? 'rgba(255, 238, 188, 0.78)' : 'rgba(175, 196, 220, 0.46)';
-      ctx.lineWidth = 1.15;
+      ctx.strokeStyle = isLitSwing
+        ? `rgba(255, 238, 188, ${0.5 + activeSweepAlpha * 0.3})`
+        : 'rgba(175, 196, 220, 0.44)';
+      ctx.lineWidth = 0.95;
       ctx.stroke();
 
-      // Weighted brass knot bead + wisps at bag tip
-      ctx.fillStyle = swinging ? '#ffe29c' : '#8f7545';
+      ctx.fillStyle = isLitSwing ? '#ffe29c' : '#8f7545';
       ctx.beginPath();
-      ctx.arc(tailX, tailY, 1.5, 0, Math.PI * 2);
+      ctx.arc(tailX, tailY, 1.15, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = swinging ? 'rgba(255, 235, 175, 0.6)' : 'rgba(165, 185, 210, 0.36)';
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = isLitSwing ? 'rgba(255, 235, 175, 0.55)' : 'rgba(165, 185, 210, 0.34)';
+      ctx.lineWidth = 0.65;
       ctx.beginPath();
       ctx.moveTo(tailX, tailY);
-      ctx.lineTo(tailX + 4.5, tailY + Math.sin(time * 12) * 1.8);
+      ctx.lineTo(tailX + 3.2, tailY + Math.sin(time * 12) * 1.3);
       ctx.moveTo(tailX, tailY);
-      ctx.lineTo(tailX + 3.6, tailY + 2.2 + Math.cos(time * 11) * 1.4);
+      ctx.lineTo(tailX + 2.6, tailY + 1.5 + Math.cos(time * 11) * 1.0);
       ctx.stroke();
 
-      // Dual-layered wrought-iron & tarnished brass hoop rim
+      // Compact dual-ring wrought-iron & aged-brass hoop
       ctx.strokeStyle = '#070a0f';
-      ctx.lineWidth = 3.0;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 4.4, 13.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 2.9, 8.6, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = swinging ? '#fff2c4' : 'rgba(195, 178, 142, 0.75)';
-      ctx.lineWidth = 1.45;
+      ctx.strokeStyle = isLitSwing ? '#fff2c4' : 'rgba(195, 178, 142, 0.76)';
+      ctx.lineWidth = 1.15;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 4.1, 13.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 2.7, 8.3, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
